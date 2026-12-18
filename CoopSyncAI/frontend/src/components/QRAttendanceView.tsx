@@ -63,6 +63,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
   onAttendanceMarked
 }) => {
   const [qrData, setQrData] = useState<any | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(30);
   const [scanResult, setScanResult] = useState<any | null>(null);
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
@@ -85,6 +86,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
 
   // Countdown timer for 30s QR expiry
   useEffect(() => {
+    if (qrError) return;
     if (secondsLeft <= 0) {
       fetchNewQR();
       return;
@@ -93,7 +95,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
       setSecondsLeft((prev) => prev - 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [secondsLeft]);
+  }, [secondsLeft, qrError]);
 
   // Check permission query if supported
   const checkExistingPermission = async () => {
@@ -132,12 +134,20 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
 
   const fetchNewQR = async () => {
     try {
+      setQrError(null);
       const res = await generateQRAttendance();
-      setQrData(res);
-      setSecondsLeft(res.expires_in_seconds || 30);
-      setSimulatedToken(res.raw_token || '');
-    } catch (e) {
+      if (res && res.qr_base64) {
+        setQrData(res);
+        setSecondsLeft(res.expires_in_seconds || 30);
+        setSimulatedToken(res.raw_token || '');
+      } else {
+        setQrData(null);
+        setQrError(res?.error || res?.detail || 'QR generation requires an active trainer/admin session.');
+      }
+    } catch (e: any) {
       console.error('Failed to generate QR code', e);
+      setQrData(null);
+      setQrError(e?.message || 'Failed to generate QR code');
     }
   };
 
@@ -353,12 +363,17 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
               boxShadow: '0 0 35px rgba(6, 182, 212, 0.3)',
               display: 'inline-block'
             }}>
-              {qrData ? (
+              {qrData?.qr_base64 ? (
                 <img
                   src={qrData.qr_base64}
                   alt="Attendance QR"
                   style={{ width: '220px', height: '220px', display: 'block' }}
                 />
+              ) : qrError ? (
+                <div style={{ width: '220px', height: '220px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '14px', color: '#dc2626', fontSize: '0.82rem', gap: '8px' }}>
+                  <AlertCircle size={28} />
+                  <span>{qrError}</span>
+                </div>
               ) : (
                 <div style={{ width: '220px', height: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <RefreshCw className="animate-spin" size={32} color="#6366f1" />

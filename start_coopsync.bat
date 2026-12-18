@@ -10,30 +10,31 @@ echo.
 
 cd /d "%~dp0"
 
+if not defined APP_ENV set "APP_ENV=development"
+
 :: ----------------------------------------------------------------------
-:: 1. Detect Python 3.11 Environment (with bcrypt, sqlalchemy, opencv)
+:: 1. Detect Python 3.11 Environment (Core API + Biometrics + ML deps)
 :: ----------------------------------------------------------------------
 set "PY_CMD="
 
-py -3.11 -c "import sys, bcrypt, sqlalchemy, fastapi, cv2; sys.exit(0)" >nul 2>nul
+py -3.11 -c "import sys, bcrypt, jwt, sqlalchemy, fastapi, cv2, sklearn, reportlab, qrcode; sys.exit(0)" >nul 2>nul
 if %errorlevel% equ 0 (
     set "PY_CMD=py -3.11"
     goto :PYTHON_FOUND
 )
 
-py -3 -c "import sys, bcrypt, sqlalchemy, fastapi, cv2; sys.exit(0)" >nul 2>nul
+py -3 -c "import sys, bcrypt, jwt, sqlalchemy, fastapi, cv2, sklearn, reportlab, qrcode; sys.exit(0)" >nul 2>nul
 if %errorlevel% equ 0 (
     set "PY_CMD=py -3"
     goto :PYTHON_FOUND
 )
 
-python -c "import sys, bcrypt, sqlalchemy, fastapi, cv2; sys.exit(0)" >nul 2>nul
+python -c "import sys, bcrypt, jwt, sqlalchemy, fastapi, cv2, sklearn, reportlab, qrcode; sys.exit(0)" >nul 2>nul
 if %errorlevel% equ 0 (
     set "PY_CMD=python"
     goto :PYTHON_FOUND
 )
 
-:: If none of the above passed the package check, fallback to py -3.11 or python
 where py >nul 2>nul
 if %errorlevel% equ 0 (
     set "PY_CMD=py -3.11"
@@ -42,23 +43,36 @@ if %errorlevel% equ 0 (
 )
 
 :PYTHON_FOUND
-echo [OK] Selected Python Environment: %PY_CMD%
+echo [OK] Selected Python Environment: %PY_CMD% (APP_ENV=%APP_ENV%)
 
 :: ----------------------------------------------------------------------
-:: 2. Pre-flight Database Verification ^& Idempotent Catalog Seeding
+:: 2. Pre-flight Environment, Database ^& Modular App Check
 :: ----------------------------------------------------------------------
-echo [*] Initializing database and verifying SQLite schema...
-%PY_CMD% -c "import sys, os; sys.path.insert(0, r'CoopSyncAI\backend'); import database; database.init_db(); print('[OK] Database schema and idempotent seeding verified.')"
+if not exist "CoopSyncAI\backend\.env" (
+    if exist "CoopSyncAI\backend\.env.example" (
+        echo [!] Notice: CoopSyncAI\backend\.env not found. Using development defaults.
+        echo     Copy CoopSyncAI\backend\.env.example to .env to configure API keys.
+    )
+)
+
+echo [*] Verifying database schema and modular FastAPI app...
+%PY_CMD% -c "import sys; sys.path.insert(0, r'CoopSyncAI\backend'); import database; database.init_db(); from main import app; print('[OK] Database and FastAPI app verified.')"
+if %errorlevel% neq 0 (
+    echo [ERROR] Backend pre-flight check failed! Please check Python dependencies.
+    pause
+    exit /b 1
+)
 
 :: ----------------------------------------------------------------------
 :: 3. Start FastAPI Backend Server (Port 8000)
 :: ----------------------------------------------------------------------
 echo.
 echo [1/3] Starting FastAPI Backend on http://127.0.0.1:8000 ...
-start "CoopSync Backend (FastAPI)" cmd /k "cd /d ""%~dp0CoopSyncAI\backend"" && %PY_CMD% main.py"
+start "CoopSync Backend (FastAPI)" cmd /k "cd /d ""%~dp0CoopSyncAI\backend"" && set APP_ENV=%APP_ENV% && %PY_CMD% -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
 
-:: Wait for backend service to bind port
-ping 127.0.0.1 -n 4 >nul
+echo [*] Waiting for Backend /api/health to become ready...
+%PY_CMD% -c "import time, urllib.request; [time.sleep(1) if i else None for i in range(15) if not (lambda: (urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).status == 200))()]" 2>nul
+ping 127.0.0.1 -n 3 >nul
 
 :: ----------------------------------------------------------------------
 :: 4. Start React Vite Frontend (Port 5173)
@@ -71,7 +85,6 @@ if not exist "CoopSyncAI\frontend\node_modules" (
 )
 start "CoopSync Frontend (React Vite)" cmd /k "cd /d ""%~dp0CoopSyncAI\frontend"" && npm run dev"
 
-:: Wait for Vite dev server
 ping 127.0.0.1 -n 4 >nul
 
 :: ----------------------------------------------------------------------
@@ -88,12 +101,7 @@ echo.
 echo    - Frontend Portal:    http://localhost:5173
 echo    - Backend API Docs:   http://127.0.0.1:8000/docs
 echo    - API Health Check:   http://127.0.0.1:8000/api/health
-echo.
-echo    Quick Test Accounts:
-echo    - Student:    puneet@coopsync.edu      / pass123
-echo    - Admin:      admin@coopsync.edu       / admin123
-echo    - Trainer:    trainer@coopsync.edu     / trainer123
-echo    - Employer:   sec_employer@agricoop.org / password123
+echo    - Architecture Guide: CoopSyncAI\ARCHITECTURE.md
 echo ======================================================================
 echo.
 pause

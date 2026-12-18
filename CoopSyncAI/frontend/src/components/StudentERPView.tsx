@@ -188,7 +188,7 @@ export const StudentERPView: React.FC<StudentERPViewProps> = ({ currentUser }) =
   const loadStudents = async () => {
     try {
       const [res, riskList] = await Promise.all([fetchStudents(), fetchRiskStudents()]);
-      setStudents(res);
+      setStudents(Array.isArray(res) ? res : []);
       if (Array.isArray(riskList)) {
         const rMap: Record<string, string> = {};
         riskList.forEach((r: any) => {

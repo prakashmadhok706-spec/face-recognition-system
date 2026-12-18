@@ -132,30 +132,22 @@ export async function fetchHealth() {
 export async function fetchStudents() {
   try {
     const res = await apiFetch(`${API_BASE}/students`);
-    if (!res.ok) throw new Error('Network error');
-    return await res.json();
-  } catch (e) {
-    try {
-      const fallback = await fetch('http://127.0.0.1:8000/api/students');
-      return await fallback.json();
-    } catch {
-      return [];
-    }
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
 }
 
 export async function fetchAdmins() {
   try {
     const res = await apiFetch(`${API_BASE}/admins`);
-    if (!res.ok) throw new Error('Network error');
-    return await res.json();
-  } catch (e) {
-    try {
-      const fallback = await fetch('http://127.0.0.1:8000/api/admins');
-      return await fallback.json();
-    } catch {
-      return [];
-    }
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
 }
 
@@ -201,10 +193,21 @@ export async function launchDesktopOpenCVCamera() {
 }
 
 export async function generateQRAttendance() {
-  const res = await apiFetch(`${API_BASE}/attendance/qr/generate`, {
-    method: 'POST',
-  });
-  return await res.json();
+  try {
+    const res = await apiFetch(`${API_BASE}/attendance/qr/generate`, {
+      method: 'POST',
+    });
+    const data = await safeJson(res);
+    if (!res.ok || !data?.qr_base64) {
+      return {
+        success: false,
+        error: data?.detail || data?.error || data?.message || `QR generation failed (${res.status})`,
+      };
+    }
+    return data;
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Unable to reach backend for QR generation' };
+  }
 }
 
 export async function verifyQRAttendance(
