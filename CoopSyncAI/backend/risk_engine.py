@@ -27,7 +27,11 @@ try:
 except ImportError:
     SKLEARN_AVAILABLE = False
 
-DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data"))
+_DEFAULT_DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data"))
+if not os.path.exists(_DEFAULT_DATA_DIR):
+    _DEFAULT_DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+DATA_DIR = os.getenv("DATA_DIR", _DEFAULT_DATA_DIR)
+os.makedirs(DATA_DIR, exist_ok=True)
 MODEL_PATH = os.path.join(DATA_DIR, "risk_classifier.joblib")
 FEATURE_NAMES = [
     "attendance_pct",

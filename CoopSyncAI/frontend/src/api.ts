@@ -1,5 +1,7 @@
-// Always use direct backend URL — avoids port-mismatch issues when Vite uses a different port
-const API_BASE = 'http://127.0.0.1:8000/api';
+// Configurable API base URL: uses VITE_API_URL in cloud/Docker builds, or local backend in Vite dev
+export const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : '/api');
 
 // Safe JSON parser — prevents "Unexpected end of JSON input" when server returns empty body
 async function safeJson(res: Response) {

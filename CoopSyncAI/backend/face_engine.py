@@ -5,10 +5,12 @@ import csv
 import base64
 from datetime import datetime
 
-# Look for classifier in parent workspace folder or local data folder
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-LOCAL_DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
-WORKSPACE_DATA_DIR = os.path.join(ROOT_DIR, "data")
+# Look for classifier in DATA_DIR env var, local data folder, or parent workspace folder
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_STORAGE_ROOT = os.getenv("STORAGE_ROOT")
+ROOT_DIR = os.path.abspath(_STORAGE_ROOT) if _STORAGE_ROOT else os.path.abspath(os.path.join(_BASE_DIR, "..", ".."))
+LOCAL_DATA_DIR = os.path.join(_BASE_DIR, "data")
+WORKSPACE_DATA_DIR = os.path.abspath(os.getenv("DATA_DIR") or os.path.join(ROOT_DIR, "data"))
 WORKSPACE_STUDENTS_CSV = os.path.join(ROOT_DIR, "students.csv")
 
 class FaceRecognitionEngine:

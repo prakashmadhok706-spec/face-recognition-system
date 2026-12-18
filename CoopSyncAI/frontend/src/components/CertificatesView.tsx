@@ -9,7 +9,7 @@ import {
   CheckCircle2, 
   FileCheck 
 } from 'lucide-react';
-import { fetchCertificates, generateCertificate } from '../api';
+import { fetchCertificates, generateCertificate, API_BASE } from '../api';
 import { CertificateItem, UserProfile } from '../types';
 import confetti from 'canvas-confetti';
 
@@ -198,7 +198,7 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ currentUser 
             {/* Actions */}
             <div style={{ display: 'flex', gap: '10px' }}>
               <a
-                href={`http://127.0.0.1:8000/api/certificates/download/${cert.certificate_no}`}
+                href={`${API_BASE}/certificates/download/${cert.certificate_no}`}
                 target="_blank"
                 rel="noreferrer"
                 className="gradient-btn"

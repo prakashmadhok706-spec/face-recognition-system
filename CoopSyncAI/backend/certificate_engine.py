@@ -9,7 +9,10 @@ from reportlab.lib.units import inch
 from reportlab.pdfgen import canvas
 from datetime import datetime
 
-CERTIFICATES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certificates")
+CERTIFICATES_DIR = os.getenv(
+    "CERTIFICATES_DIR",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "certificates")
+)
 os.makedirs(CERTIFICATES_DIR, exist_ok=True)
 
 class NumberedCanvas(canvas.Canvas):

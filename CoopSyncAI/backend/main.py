@@ -10,12 +10,15 @@ import numpy as np
 import threading
 import shutil
 import time
+from contextlib import asynccontextmanager
+import logging
 from datetime import datetime, date
 from typing import Optional, List
-from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File, Form, Body
+from fastapi import FastAPI, Depends, HTTPException, Request, status, UploadFile, File, Form, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 import math
 
@@ -34,12 +37,75 @@ from auth.jwt_handler import create_access_token, create_refresh_token, decode_t
 from auth.dependencies import get_current_user as auth_get_current_user, get_optional_current_user
 from auth.permissions import require_role, require_any_role, verify_ownership_or_roles
 
+def get_workspace_root() -> str:
+    env_root = os.getenv("STORAGE_ROOT")
+    if env_root:
+        os.makedirs(env_root, exist_ok=True)
+        return os.path.abspath(env_root)
+    return os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+def get_data_dir() -> str:
+    env_data = os.getenv("DATA_DIR")
+    if env_data:
+        os.makedirs(env_data, exist_ok=True)
+        return os.path.abspath(env_data)
+    d = os.path.join(get_workspace_root(), "data")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger("coopsync.api")
+
+_WEAK_JWT_SECRETS = {
+    "",
+    "coopsync_enterprise_jwt_sih2026_super_secure_key_1029384756",
+    "change_this_jwt_secret_in_production",
+    "replace_with_a_64_char_random_hex_secret",
+}
+
+def validate_runtime_config() -> None:
+    """Validate critical security & environment configuration at startup."""
+    jwt_secret = os.getenv("JWT_SECRET_KEY", "")
+    if APP_ENV == "production":
+        if jwt_secret in _WEAK_JWT_SECRETS or len(jwt_secret) < 32:
+            raise RuntimeError(
+                "FATAL: JWT_SECRET_KEY must be set to a strong secret (>= 32 chars) in production."
+            )
+        if "*" in ALLOWED_ORIGINS:
+            raise RuntimeError(
+                "FATAL: Wildcard '*' is forbidden in ALLOWED_ORIGINS when credentials are enabled."
+            )
+    elif jwt_secret in _WEAK_JWT_SECRETS:
+        logger.warning("Using development fallback JWT_SECRET_KEY (APP_ENV=%s).", APP_ENV)
+
+@asynccontextmanager
+async def lifespan(app_instance: FastAPI):
+    validate_runtime_config()
+    logger.info("CoopSync AI backend starting (env=%s)", APP_ENV)
+    yield
+    logger.info("CoopSync AI backend shutting down cleanly.")
 
 app = FastAPI(
     title="CoopSync AI - Cooperative ERP & Employment Ecosystem",
     description="SIH 2026 Problem Statement SIH26087 Backend API",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
+
+@app.middleware("http")
+async def structured_request_logger(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start) * 1000, 2)
+    if request.url.path != "/api/health":
+        logger.info("%s %s -> %s (%.2fms)", request.method, request.url.path, response.status_code, duration_ms)
+    return response
 
 # Secure CORS: read explicit allowed origins from environment (no wildcard with credentials)
 _ALLOWED_ORIGINS_RAW = os.getenv(
@@ -637,11 +703,27 @@ def update_institution_config(req: InstitutionConfigUpdate, current_user: User =
     }
 
 @app.get("/api/health")
-def health_check():
+def health_check(db: Session = Depends(get_db)):
+    db_status = "connected"
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        logger.error("Health check database connectivity probe failed.")
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "service": "CoopSync AI ERP Ecosystem",
+                "database": "disconnected",
+                "timestamp": datetime.now().isoformat(),
+            },
+        )
     return {
         "status": "healthy",
         "service": "CoopSync AI ERP Ecosystem",
         "sih_ps_id": "SIH26087",
+        "environment": APP_ENV,
+        "database": db_status,
         "classifier_loaded": face_engine.recognizer is not None,
         "students_count": len(face_engine.student_info_cache),
         "timestamp": datetime.now().isoformat()
@@ -920,9 +1002,7 @@ def add_student(
     db.refresh(user)
 
     # Also append to students.csv so face_engine picks up on next train
-    students_csv = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                 "..", "students.csv")
-    students_csv = os.path.normpath(students_csv)
+    students_csv = os.path.join(get_workspace_root(), "students.csv")
     try:
         with open(students_csv, "a", newline="", encoding="utf-8") as f:
             import csv as csv_mod
@@ -946,9 +1026,7 @@ def add_student(
     }
 
     # Create dataset directory for photos
-    dataset_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                               "..", "dataset", sid)
-    dataset_dir = os.path.normpath(dataset_dir)
+    dataset_dir = os.path.join(get_workspace_root(), "dataset", sid)
     os.makedirs(dataset_dir, exist_ok=True)
 
     return {
@@ -980,7 +1058,7 @@ def update_student(student_id: str, req: UpdateStudentRequest, db: Session = Dep
     db.refresh(user)
 
     # Update in students.csv
-    workspace_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    workspace_root = get_workspace_root()
     csv_path = os.path.join(workspace_root, "students.csv")
     if os.path.exists(csv_path):
         try:
@@ -1044,7 +1122,7 @@ def delete_student(student_id: str, current_user: User = Depends(require_role("a
         db.delete(user)
         db.commit()
 
-    workspace_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    workspace_root = get_workspace_root()
 
     # 2. Delete from students.csv
     csv_path = os.path.join(workspace_root, "students.csv")
@@ -1062,7 +1140,7 @@ def delete_student(student_id: str, current_user: User = Depends(require_role("a
             print(f"[API] Error deleting from students.csv: {e}")
 
     # 3. Delete from data/labels.csv
-    labels_path = os.path.join(workspace_root, "data", "labels.csv")
+    labels_path = os.path.join(get_data_dir(), "labels.csv")
     if os.path.exists(labels_path):
         try:
             l_rows = []
@@ -1116,7 +1194,7 @@ def capture_sample(
     if not sid:
         return {"success": False, "error": "Invalid student ID: Student ID cannot be empty."}
 
-    workspace_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    workspace_root = get_workspace_root()
 
     # 3. Decode base64 image
     try:
@@ -1152,7 +1230,7 @@ def capture_sample(
 
     # Face Detection Check (Cascade Classifier)
     cascade_candidates = [
-        os.path.join(workspace_root, "data", "haarcascade_frontalface_default.xml"),
+        os.path.join(get_data_dir(), "haarcascade_frontalface_default.xml"),
         cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
     ]
     cascade_path = next((p for p in cascade_candidates if os.path.exists(p)), cascade_candidates[0])
@@ -1260,7 +1338,7 @@ def reset_student_samples(student_id: str, payload: dict = Body(default={}), db:
         return {"success": False, "error": "Unauthorized: Students cannot clear face enrollment samples."}
     
     sid = student_id.strip()
-    workspace_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    workspace_root = get_workspace_root()
     dataset_dir = os.path.join(workspace_root, "dataset", sid)
     
     cleared = 0
@@ -1282,7 +1360,7 @@ def reset_student_samples(student_id: str, payload: dict = Body(default={}), db:
 def get_student_samples_count(student_id: str):
     """Retrieve existing biometric sample count for a student"""
     sid = student_id.strip()
-    workspace_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    workspace_root = get_workspace_root()
     dataset_dir = os.path.join(workspace_root, "dataset", sid)
     count = 0
     if os.path.exists(dataset_dir):
@@ -1345,9 +1423,9 @@ class ModelTrainingManager:
                 self.state["progress"] = 10
                 self.state["message"] = "Scanning dataset directories and loading student records..."
 
-            workspace_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+            workspace_root = get_workspace_root()
             dataset_dir = os.path.join(workspace_root, "dataset")
-            data_dir = os.path.join(workspace_root, "data")
+            data_dir = get_data_dir()
             os.makedirs(data_dir, exist_ok=True)
 
             classifier_path = os.path.join(data_dir, "classifier.xml")
@@ -1917,7 +1995,7 @@ def clear_attendance_logs(db: Session = Depends(get_db)):
     db.query(Attendance).delete()
     db.commit()
 
-    workspace_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    workspace_root = get_workspace_root()
     att_csv = os.path.join(workspace_root, "attendance.csv")
     try:
         with open(att_csv, "w", newline="", encoding="utf-8") as f:

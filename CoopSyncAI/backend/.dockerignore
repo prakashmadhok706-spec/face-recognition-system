@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases & backups
+*.db
+*.db-shm
+*.db-wal
+*.db.backup*
+*.sqlite*
+
+# Generated artifacts & private biometric data
+certificates/
+data/
+dataset/
+storage/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Tests & dev scripts
+test_*.py
+run_tests.py
+.git/
+.gitignore
