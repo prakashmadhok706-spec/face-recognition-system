@@ -200,7 +200,6 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
       student_id: selectedStudentId,
       student_name: selectedStudent?.name || 'Student',
       image_base64: b64,
-      requester_role: currentUser.role,
       target_samples: targetSamples
     });
 

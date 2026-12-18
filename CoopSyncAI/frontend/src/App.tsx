@@ -1,19 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
-import { FaceAttendanceView } from './components/FaceAttendanceView';
-import { QRAttendanceView } from './components/QRAttendanceView';
-import { AnalyticsView } from './components/AnalyticsView';
-import { StudentERPView } from './components/StudentERPView';
-import { CoursesView } from './components/CoursesView';
-import { CertificatesView } from './components/CertificatesView';
-import { EmploymentView } from './components/EmploymentView';
-import { AIChatModal } from './components/AIChatModal';
-import { ProgrammesView } from './components/ProgrammesView';
 import { LandingPage } from './components/LandingPage';
-import { AttendanceManagerView } from './components/AttendanceManagerView';
-import { EarlyWarningView } from './components/EarlyWarningView';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { fetchHealth, fetchStudents, fetchAdmins, syncOfflineAttendance, fetchMyProfileApi, getAccessToken, clearAuthTokens } from './api';
 import { UserProfile } from './types';
+
+const FaceAttendanceView = lazy(() => import('./components/FaceAttendanceView').then(m => ({ default: m.FaceAttendanceView })));
+const QRAttendanceView = lazy(() => import('./components/QRAttendanceView').then(m => ({ default: m.QRAttendanceView })));
+const AnalyticsView = lazy(() => import('./components/AnalyticsView').then(m => ({ default: m.AnalyticsView })));
+const StudentERPView = lazy(() => import('./components/StudentERPView').then(m => ({ default: m.StudentERPView })));
+const CoursesView = lazy(() => import('./components/CoursesView').then(m => ({ default: m.CoursesView })));
+const CertificatesView = lazy(() => import('./components/CertificatesView').then(m => ({ default: m.CertificatesView })));
+const EmploymentView = lazy(() => import('./components/EmploymentView').then(m => ({ default: m.EmploymentView })));
+const AIChatModal = lazy(() => import('./components/AIChatModal').then(m => ({ default: m.AIChatModal })));
+const ProgrammesView = lazy(() => import('./components/ProgrammesView').then(m => ({ default: m.ProgrammesView })));
+const AttendanceManagerView = lazy(() => import('./components/AttendanceManagerView').then(m => ({ default: m.AttendanceManagerView })));
+const EarlyWarningView = lazy(() => import('./components/EarlyWarningView').then(m => ({ default: m.EarlyWarningView })));
 
 
 const EMPTY_USER: UserProfile = {
@@ -217,27 +219,31 @@ export const App: React.FC = () => {
         margin: '0 auto',
         padding: '28px 24px 60px 24px'
       }}>
-        {activeTab === 'dashboard' && <AnalyticsView currentUser={currentUser} setActiveTab={setActiveTab} />}
-        {activeTab === 'attendance-records' && <AttendanceManagerView currentUser={currentUser} />}
-        {activeTab === 'early-warning' && <EarlyWarningView currentUser={currentUser} />}
-        {activeTab === 'programmes' && <ProgrammesView currentUser={currentUser} />}
-        {activeTab === 'face-attendance' && (
-          <FaceAttendanceView
-            currentUser={currentUser}
-            onAttendanceMarked={handleAttendanceMarked}
-          />
-        )}
-        {activeTab === 'qr-attendance' && (
-          <QRAttendanceView
-            currentUser={currentUser}
-            onAttendanceMarked={handleAttendanceMarked}
-          />
-        )}
-        {activeTab === 'students' && <StudentERPView currentUser={currentUser} />}
-        {activeTab === 'courses' && <CoursesView currentUser={currentUser} />}
-        {activeTab === 'certificates' && <CertificatesView currentUser={currentUser} />}
-        {activeTab === 'jobs' && <EmploymentView currentUser={currentUser} />}
-        {activeTab === 'ai-assistant' && <AIChatModal currentUser={currentUser} />}
+        <ErrorBoundary>
+          <Suspense fallback={<div className="glass-card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading module...</div>}>
+            {activeTab === 'dashboard' && <AnalyticsView currentUser={currentUser} setActiveTab={setActiveTab} />}
+            {activeTab === 'attendance-records' && <AttendanceManagerView currentUser={currentUser} />}
+            {activeTab === 'early-warning' && <EarlyWarningView currentUser={currentUser} />}
+            {activeTab === 'programmes' && <ProgrammesView currentUser={currentUser} />}
+            {activeTab === 'face-attendance' && (
+              <FaceAttendanceView
+                currentUser={currentUser}
+                onAttendanceMarked={handleAttendanceMarked}
+              />
+            )}
+            {activeTab === 'qr-attendance' && (
+              <QRAttendanceView
+                currentUser={currentUser}
+                onAttendanceMarked={handleAttendanceMarked}
+              />
+            )}
+            {activeTab === 'students' && <StudentERPView currentUser={currentUser} />}
+            {activeTab === 'courses' && <CoursesView currentUser={currentUser} />}
+            {activeTab === 'certificates' && <CertificatesView currentUser={currentUser} />}
+            {activeTab === 'jobs' && <EmploymentView currentUser={currentUser} />}
+            {activeTab === 'ai-assistant' && <AIChatModal currentUser={currentUser} />}
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       {/* Footer */}

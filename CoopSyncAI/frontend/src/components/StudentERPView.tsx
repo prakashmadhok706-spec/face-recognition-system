@@ -279,7 +279,6 @@ export const StudentERPView: React.FC<StudentERPViewProps> = ({ currentUser }) =
         student_id: newStudentId.trim(),
         student_name: newStudentName.trim() || 'New Student',
         image_base64: b64,
-        requester_role: currentUser.role,
         target_samples: 50
       });
 

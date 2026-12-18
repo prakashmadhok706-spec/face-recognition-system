@@ -221,8 +221,7 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
         notes: interventionNotes.trim(),
         action_taken: interventionAction.trim(),
         assigned_trainer_name: assignedTrainer.trim(),
-        follow_up_date: followUpDate || undefined,
-        requester_role: currentUser.role
+        follow_up_date: followUpDate || undefined
       });
 
       if (res.success) {
@@ -251,8 +250,7 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
   ) => {
     try {
       await updateInterventionApi(interventionId, {
-        status: newStatus,
-        requester_role: currentUser.role
+        status: newStatus
       });
       if (selectedStudentId) {
         await handleOpenStudentDetail(selectedStudentId);
