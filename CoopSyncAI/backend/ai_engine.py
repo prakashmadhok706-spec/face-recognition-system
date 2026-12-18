@@ -109,20 +109,23 @@ def update_ai_config(provider: Optional[str] = None, api_key: Optional[str] = No
     return get_ai_config()
 
 def calculate_skill_match(student_skills: str, required_skills: str) -> int:
-    """Computes a smart match percentage between student skills and job requirements"""
-    if not student_skills or not required_skills:
-        return 65
+    """Computes an exact percentage match between student skills and job requirements (0-100)."""
+    if not required_skills or not required_skills.strip():
+        return 0
+    if not student_skills or not student_skills.strip():
+        return 0
     
-    student_set = set([s.strip().lower() for s in re.split(r'[,|/]+', student_skills) if s.strip()])
-    req_set = set([s.strip().lower() for s in re.split(r'[,|/]+', required_skills) if s.strip()])
+    student_tokens = [s.strip().lower() for s in re.split(r'[,|/]+', student_skills) if s.strip()]
+    req_tokens = [s.strip().lower() for s in re.split(r'[,|/]+', required_skills) if s.strip()]
     
-    if not req_set:
-        return 75
+    if not req_tokens or not student_tokens:
+        return 0
         
-    overlap = student_set.intersection(req_set)
-    base_score = int((len(overlap) / len(req_set)) * 100)
-    final_score = max(55, min(98, base_score + 25 if len(overlap) > 0 else 55))
-    return final_score
+    matched = 0
+    for req in req_tokens:
+        if any(req == st or req in st or st in req for st in student_tokens):
+            matched += 1
+    return int(round((matched / len(req_tokens)) * 100))
 
 def call_gemini_api(prompt: str, system_context: str, api_key: str, model_name: str = "gemini-1.5-flash") -> Optional[str]:
     """Calls Google Gemini API (Free Tier from Google AI Studio) with automatic model fallback"""
@@ -321,63 +324,137 @@ def generate_smart_suggestions(query: str, reply: str) -> List[str]:
     else:
         return ["How many attendance days do I have?", "Recommend jobs for my profile", "Connect Free Gemini AI Key"]
 
-def get_local_semantic_response(query: str, user_profile: Dict[str, Any], attendance_count: int, jobs: List[Dict[str, Any]], courses: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """High-quality local semantic RAG response when offline or before cloud key is configured"""
+def get_local_semantic_response(
+    query: str,
+    user_profile: Dict[str, Any],
+    attendance_count: int,
+    jobs: List[Dict[str, Any]],
+    courses: List[Dict[str, Any]],
+    total_sessions: int = 0,
+    enrollments: Optional[List[Dict[str, Any]]] = None,
+    certificates_count: int = 0,
+    applications_count: int = 0,
+    cohort_summary: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Local semantic RAG response strictly grounded in actual database records & user role."""
     q = query.lower()
-    student_name = user_profile.get("name", "Student")
-    dept = user_profile.get("department", "CSE")
-    skills = user_profile.get("skills", "Python, OpenCV, Machine Learning")
-    percent = min(100, int((attendance_count / max(1, 26)) * 100))
-    is_eligible = percent >= 75
-    
+    user_name = user_profile.get("name", "User")
+    role = (user_profile.get("role") or "student").lower()
+    dept = user_profile.get("department", "General")
+    skills = user_profile.get("skills") or ""
+    enrollments = enrollments or []
+
     # 1. Attendance & Examination Eligibility queries
     if any(k in q for k in ["attendance", "present", "days", "attended", "absent", "percentage", "exam", "eligib"]):
-        status_text = "✅ **Eligible for Exams:** Your attendance exceeds the statutory 75% NCCT requirement." if is_eligible else "⚠️ **Short Attendance Warning:** Your attendance is below 75%. Please attend upcoming lab and lecture sessions."
+        if role != "student" and cohort_summary:
+            return {
+                "reply": (
+                    f"Hello **{user_name}** ({role.title()}):\n\n"
+                    f"**Database Facts (Cohort Attendance Summary):**\n"
+                    f"• **Total Students:** {cohort_summary.get('total_students', 0)}\n"
+                    f"• **Present Today:** {cohort_summary.get('present_today', 0)}\n"
+                    f"• **Institutional Attendance Rate Today:** {cohort_summary.get('attendance_rate', 0.0)}%\n"
+                    f"• **Recorded Sessions:** {total_sessions}"
+                ),
+                "suggestions": ["View analytics overview", "Check at-risk students", "List active courses"],
+                "model_used": "CoopSync Local Semantic RAG (Role-Scoped)"
+            }
+
+        if total_sessions <= 0:
+            return {
+                "reply": (
+                    f"Hello **{user_name}**!\n\n"
+                    f"**Database Facts:** No campus attendance sessions have been recorded in the database yet (0 sessions).\n\n"
+                    f"**Suggested Next Step:** Mark attendance via **Face AI** or **QR Check-In** when your session begins."
+                ),
+                "suggestions": ["Open QR Check-In", "Open Face Attendance", "View My Courses"],
+                "model_used": "CoopSync Local Semantic RAG"
+            }
+
+        percent = round(min(100.0, (attendance_count / total_sessions) * 100.0), 1)
+        is_eligible = percent >= 75.0
+        status_text = (
+            "✅ **Eligible for Exams:** Your attendance meets the 75% NCCT threshold."
+            if is_eligible
+            else "⚠️ **Short Attendance Warning:** Below the 75% NCCT minimum threshold."
+        )
         return {
-            "reply": f"Hello **{student_name}**!\n\nHere is your official academic attendance summary:\n\n• **Verified Sessions Attended:** {attendance_count} / 26 sessions\n• **Overall Attendance Rate:** **{percent}%**\n• **Examination Eligibility:** {status_text}\n\nAll attendance records are cryptographically verified using **Real Device GPS Geofencing (50m campus perimeter)** and **Anti-Spoofing Biometrics**.",
-            "suggestions": ["Show my attendance logs", "Open QR Check-In", "View course timetable"],
+            "reply": (
+                f"Hello **{user_name}**!\n\n"
+                f"**Database Facts (Your Attendance Record):**\n"
+                f"• **Verified Sessions Attended:** {attendance_count} / {total_sessions} recorded campus sessions\n"
+                f"• **Calculated Attendance Rate:** **{percent}%**\n"
+                f"• **Eligibility Status:** {status_text}"
+            ),
+            "suggestions": ["Show my attendance logs", "Open QR Check-In", "View my course progress"],
             "model_used": "CoopSync Local Semantic RAG"
         }
-        
+
     # 2. Job & Placement queries
     elif any(k in q for k in ["job", "career", "employment", "hire", "apply", "salary", "placement", "intern", "amul", "iffco"]):
+        if not jobs:
+            return {
+                "reply": f"Hello **{user_name}**! There are currently **0 open job postings** in the database.",
+                "suggestions": ["View available courses", "Check my skills"],
+                "model_used": "CoopSync Local Semantic RAG"
+            }
         matched_jobs = []
-        for j in jobs[:4]:
+        for j in jobs[:5]:
             score = calculate_skill_match(skills, j.get("required_skills", ""))
-            matched_jobs.append(f"• **{j.get('title')}** at **{j.get('company')}**\n  *Salary:* {j.get('salary')} | *AI Skill Match:* **{score}%**\n  *Required Competencies:* `{j.get('required_skills')}`")
-            
-        jobs_text = "\n\n".join(matched_jobs) if matched_jobs else "No cooperative openings currently matching your profile."
+            demo_tag = " *(Demo Listing)*" if j.get("is_demo") else ""
+            matched_jobs.append(
+                f"• **{j.get('title')}** at **{j.get('company')}**{demo_tag}\n"
+                f"  *Salary:* {j.get('salary')} | *Skill Overlap:* **{score}%**\n"
+                f"  *Required Skills:* `{j.get('required_skills')}`"
+            )
+        jobs_text = "\n\n".join(matched_jobs)
         return {
-            "reply": f"Based on your capacity building skills (`{skills}`), here are top cooperative federations hiring right now:\n\n{jobs_text}\n\n💡 *Tip: Enrolling in our AI Vision & Agri-IoT courses can boost your match score to 98%!*",
-            "suggestions": ["Apply to top matched job", "How to increase skill match?", "View all cooperative jobs"],
+            "reply": (
+                f"**Database Facts (Active Jobs & Skill Overlap for `{skills or 'No skills recorded'}`):**\n"
+                f"• **Your Submitted Applications:** {applications_count}\n\n"
+                f"{jobs_text}\n\n"
+                f"💡 *Suggestion: Complete LMS courses to earn verified skills and improve job skill overlap.*"
+            ),
+            "suggestions": ["Open Job Board", "View my applications", "View available courses"],
             "model_used": "CoopSync Local Semantic RAG"
         }
-        
-    # 3. Course recommendations & learning
-    elif any(k in q for k in ["course", "recommend", "learn", "study", "module", "skills", "gap", "youtube", "lecture"]):
-        course_list = []
-        for c in courses[:4]:
-            course_list.append(f"• **{c.get('title')}** ({c.get('duration')})\n  *Category:* {c.get('category')} | Modules: {c.get('modules_count', 12)}")
-        courses_text = "\n\n".join(course_list)
+
+    # 3. Course & Learning Progress / Certificates queries
+    elif any(k in q for k in ["course", "recommend", "learn", "study", "module", "skills", "gap", "certif", "enroll"]):
+        enr_lines = [
+            f"• **{e.get('course_title')}** — {e.get('progress_percentage', 0)}% ({e.get('status')})"
+            for e in enrollments[:5]
+        ]
+        avail_lines = [
+            f"• **{c.get('title')}** ({c.get('duration')}, {c.get('category')})"
+            for c in courses[:5]
+        ]
+        enr_text = "\n".join(enr_lines) if enr_lines else "You are not enrolled in any courses yet."
+        avail_text = "\n".join(avail_lines) if avail_lines else "No courses available in the catalog."
         return {
-            "reply": f"Here are the recommended curriculum courses tailored for **{dept}**:\n\n{courses_text}\n\n🎥 Each course includes embedded **YouTube Video Lectures**, One-Click **Study Mode ▶**, and automatic skill synchronization directly into your Student ERP profile.",
-            "suggestions": ["Enroll in AI Biometrics", "Study Video Lectures", "View My Certificates"],
+            "reply": (
+                f"**Database Facts (Your LMS & Credentials Record):**\n"
+                f"• **Verified Certificates Issued:** {certificates_count}\n"
+                f"• **Your Current Enrollments:**\n{enr_text}\n\n"
+                f"**Available Catalog Courses for {dept}:**\n{avail_text}"
+            ),
+            "suggestions": ["Open My Courses", "View My Certificates", "Recommend jobs for my profile"],
             "model_used": "CoopSync Local Semantic RAG"
         }
-        
+
     # 4. GPS Geofence & Location queries
     elif any(k in q for k in ["gps", "geofence", "location", "radius", "haversine", "perimeter", "meters"]):
         return {
-            "reply": "📍 **Real GPS Geofencing Verification (Requirement SIH26087)** is active:\n\n• **Campus Coordinates:** Configured by Institution Admin via `/api/institution/config`\n• **Allowed Radius:** **50.0 meters** from campus center\n• **Mathematical Formula:** Geodesic distance is verified on the backend using the spherical **Haversine formula** ($R = 6,371,000\\text{ m}$)\n• **Signal Quality Threshold:** Rejects poor GPS accuracy signals > 100 meters\n• **Zero-Trust Backend Validation:** Prevents client coordinate spoofing and validates offline sync logs.",
-            "suggestions": ["Test device GPS check-in", "View geofence parameters", "How does Haversine formula work?"],
+            "reply": "📍 **Real GPS Geofencing Verification (SIH26087):**\n\n• Campus coordinates and allowed radius are configured by Institution Admin via `/api/institution/config`.\n• Geodesic distance is verified on the backend using the **Haversine formula** ($R = 6,371,000\\text{ m}$).\n• Offline sync logs are revalidated on the server against campus perimeter rules.",
+            "suggestions": ["Open QR Check-In", "Check attendance status"],
             "model_used": "CoopSync Local Semantic RAG"
         }
 
     # 5. Anti-spoofing & security
     elif any(k in q for k in ["proxy", "anti-spoof", "spoof", "liveness", "security", "camera", "opencv", "face"]):
         return {
-            "reply": "🔒 **CoopSync Biometric Security Engine**:\n\n• **LBPH Model Integration:** Pre-trained Haar Cascade + LBPH recognizer (`classifier.xml`).\n• **Laplacian Edge Frequency Filter:** Calculates variance of the Laplacian filter in real time ($> 28.0$) to detect and block 2D photo printouts and smartphone screen replay attacks.\n• **Dynamic 30-Second QR Code:** Rotating HMAC-SHA256 salt with visual countdown timer preventing shared screenshot proxies.\n• **Native Desktop Bridge:** Launch native Python Tkinter detector (`facedetector.py`) directly from the web interface.",
-            "suggestions": ["Launch OpenCV Camera", "Web Face Enrollment", "View Attendance Roster"],
+            "reply": "🔒 **CoopSync Biometric & QR Verification:**\n\n• **LBPH Model Integration:** OpenCV Haar Cascade + LBPH recognizer (`classifier.xml`).\n• **Texture Check:** Laplacian variance filter checks frame sharpness/texture.\n• **Dynamic 30-Second QR Code:** Rotating SHA-256 token with expiry and single-use session tracking.",
+            "suggestions": ["Open Face AI Attendance", "Open QR Check-In"],
             "model_used": "CoopSync Local Semantic RAG"
         }
 
@@ -385,8 +462,8 @@ def get_local_semantic_response(query: str, user_profile: Dict[str, Any], attend
     for kw, answer in BUILTIN_KNOWLEDGE_BANK.items():
         if kw in q:
             return {
-                "reply": f"{answer}\n\n---\n💡 *CoopSync AI Advisor Tip: Connect your free **Google Gemini** or **Groq** API key in **⚙️ AI Settings** for full conversational AI reasoning on any topic!*",
-                "suggestions": [f"Learn more about {kw.title()}", "Recommend related courses", "Configure Gemini API Key"],
+                "reply": f"{answer}\n\n---\n💡 *Note: General educational explanation from local knowledge bank.*",
+                "suggestions": [f"Learn more about {kw.title()}", "View available courses", "Check my attendance"],
                 "model_used": "CoopSync Academic Knowledge Bank"
             }
 
@@ -394,15 +471,15 @@ def get_local_semantic_response(query: str, user_profile: Dict[str, Any], attend
     edu_summary = fetch_educational_summary(query)
     if edu_summary:
         return {
-            "reply": f"📚 **{edu_summary['title']}**\n\n{edu_summary['extract']}\n\n---\n💡 *CoopSync AI Advisor: Connect your free **Google Gemini** or **Groq** API key via **⚙️ AI Settings** to chat conversationally about this topic!*",
-            "suggestions": [f"Explore {edu_summary['title']} in Courses", "Recommend technical courses", "Configure Cloud AI Key"],
+            "reply": f"📚 **{edu_summary['title']}**\n\n{edu_summary['extract']}\n\n---\n💡 *Source: Wikipedia Public Summary (external reference, not an ERP record).*",
+            "suggestions": ["View available courses", "Check my attendance"],
             "model_used": "CoopSync Educational Knowledge Base (Live Wikipedia)"
         }
 
-    # 8. Friendly Fallback with Setup Instructions
+    # 8. Friendly Honest Fallback
     return {
-        "reply": f"Hello **{student_name}**!\n\nI couldn't find a direct local ERP record or encyclopedia summary for: **\"{query}\"**.\n\n✨ **To enable full generative conversational AI answers for any topic:**\n1. Click the **⚙️ AI Settings** button in the top right of this chat window.\n2. Paste your free **Google Gemini API Key** (from [Google AI Studio](https://aistudio.google.com/)) or **Groq Key**.\n3. Click **Save & Connect**.\n\nOnce connected, I will directly answer any question—academic, science, programming, or cooperative governance!",
-        "suggestions": ["Configure Free Gemini API Key", "How many attendance days do I have?", "Recommend jobs for my profile"],
+        "reply": f"Hello **{user_name}**!\n\nI do not have a database record or local knowledge entry matching **\"{query}\"**.\n\nI can answer questions grounded in your live ERP records (**attendance**, **course enrollments**, **certificates**, **job postings**, **skills**) or general academic concepts.",
+        "suggestions": ["How many attendance days do I have?", "Show my course progress", "Recommend jobs for my profile"],
         "model_used": "CoopSync Local Assistant"
     }
 
@@ -412,44 +489,57 @@ def get_ai_chat_response(
     attendance_count: int, 
     jobs: List[Dict[str, Any]], 
     courses: List[Dict[str, Any]],
+    total_sessions: int = 0,
+    enrollments: Optional[List[Dict[str, Any]]] = None,
+    certificates_count: int = 0,
+    applications_count: int = 0,
+    cohort_summary: Optional[Dict[str, Any]] = None,
     provider_override: Optional[str] = None,
     api_key_override: Optional[str] = None,
     model_override: Optional[str] = None
 ) -> Dict[str, Any]:
     """
-    Dual-engine AI chat handler:
-    1. Compiles context-rich RAG data from live database records.
-    2. Attempts generative Cloud LLM (Gemini / Groq / OpenRouter) if an API key is present.
-    3. Seamlessly falls back to local semantic engine if offline or key is missing.
+    Role-scoped RAG AI chat handler grounded in real database records.
     """
     load_env_file()
-    student_name = user_profile.get("name", "Student")
-    dept = user_profile.get("department", "CSE")
-    skills = user_profile.get("skills", "Python, OpenCV, Machine Learning")
-    percent = min(100, int((attendance_count / max(1, 26)) * 100))
-    is_eligible = percent >= 75
-    
-    # 1. Build RAG System Context from Live ERP Database
-    jobs_summary = "; ".join([f"{j.get('title')} at {j.get('company')} ({j.get('salary')}, skills: {j.get('required_skills')})" for j in jobs[:5]])
-    courses_summary = "; ".join([f"{c.get('title')} ({c.get('duration')}, {c.get('category')})" for c in courses[:5]])
-    
-    system_context = f"""You are CoopSync AI Advisor, an intelligent assistant for the CoopSync AI Enterprise Cooperative ERP & Employment Ecosystem (Smart India Hackathon 2026, Problem Statement SIH26087).
+    user_name = user_profile.get("name", "User")
+    role = (user_profile.get("role") or "student").lower()
+    dept = user_profile.get("department", "General")
+    skills = user_profile.get("skills") or "None recorded"
+    enrollments = enrollments or []
 
-CURRENT LOGGED IN USER CONTEXT (FROM DATABASE):
-- Student Name: {student_name}
-- Department: {dept}
-- Current Verified Skills: {skills}
-- Verified Attendance Count: {attendance_count} / 26 sessions ({percent}%)
-- Examination Eligibility: {"ELIGIBLE (>= 75% NCCT requirement)" if is_eligible else "SHORTAGE WARNING (< 75% required)"}
-- Available Cooperative Jobs: {jobs_summary}
-- Available LMS Courses: {courses_summary}
-- GPS Geofence Rules: Real device browser GPS validated on backend via Haversine formula (allowed radius: 50m).
+    percent = round(min(100.0, (attendance_count / total_sessions) * 100.0), 1) if total_sessions > 0 else 0.0
+    is_eligible = total_sessions > 0 and percent >= 75.0
+    
+    jobs_summary = "; ".join([f"{j.get('title')} at {j.get('company')} ({j.get('salary')}, skills: {j.get('required_skills')})" for j in jobs[:5]]) or "None"
+    courses_summary = "; ".join([f"{c.get('title')} ({c.get('duration')}, {c.get('category')})" for c in courses[:5]]) or "None"
+    enrollments_summary = "; ".join([f"{e.get('course_title')} ({e.get('progress_percentage')}% - {e.get('status')})" for e in enrollments[:5]]) or "None"
 
-GUIDELINES:
-- Provide helpful, friendly, and structured responses using markdown (bullet points, bold text).
-- You can answer ANY question asked by the user, including academic concepts (science, math, engineering), career advice, coding, or cooperative economics.
-- If asked about attendance or exams, mention their exact attendance percentage ({percent}%) and whether they meet the 75% NCCT threshold.
-- Keep responses concise, inspiring, and professional.
+    role_context = (
+        f"- Authenticated Student: {user_name} ({dept})\n"
+        f"- Skills on Record: {skills}\n"
+        f"- Verified Attendance: {attendance_count} / {total_sessions} recorded sessions ({percent}%)\n"
+        f"- Exam Eligibility: {'ELIGIBLE (>= 75%)' if is_eligible else ('NO SESSIONS YET' if total_sessions == 0 else 'BELOW 75%')}\n"
+        f"- Enrollments: {enrollments_summary}\n"
+        f"- Valid Certificates: {certificates_count}\n"
+        f"- Submitted Job Applications: {applications_count}"
+        if role == "student"
+        else f"- Authenticated Staff/User: {user_name} (Role: {role}, Dept: {dept})\n"
+             f"- Cohort Summary: {json.dumps(cohort_summary or {})}"
+    )
+
+    system_context = f"""You are CoopSync AI Advisor for the CoopSync AI Cooperative ERP & Employment Ecosystem (SIH26087).
+
+VERIFIED DATABASE FACTS FOR CURRENT USER (DO NOT FABRICATE MISSING STATS):
+{role_context}
+- Available Jobs in DB: {jobs_summary}
+- Available Courses in DB: {courses_summary}
+
+STRICT PRIVACY & ACCURACY GUIDELINES:
+- Distinguish verified database facts above from general advice/suggestions.
+- NEVER invent student grades, attendance numbers, or internal database table names/secrets.
+- NEVER disclose private information belonging to any other user.
+- If requested data is missing or zero, state that honestly.
 """
 
     provider = (provider_override or RUNTIME_AI_CONFIG.get("provider", "gemini")).lower()
@@ -466,27 +556,21 @@ GUIDELINES:
     cloud_reply = None
     model_name_used = "CoopSync Local Semantic RAG"
     
-    # 2. Attempt Google Gemini API
     if (provider == "gemini" or gemini_key) and gemini_key:
         model = model_override or RUNTIME_AI_CONFIG.get("gemini_model", "gemini-1.5-flash")
         cloud_reply = call_gemini_api(query, system_context, gemini_key, model)
         if cloud_reply:
-            model_name_used = f"Google Gemini (Live Cloud AI)"
-            
-    # 3. Attempt Groq Cloud API
+            model_name_used = "Google Gemini (Live Cloud AI)"
     elif (provider == "groq" or groq_key) and groq_key:
         model = model_override or RUNTIME_AI_CONFIG.get("groq_model", "llama-3.3-70b-versatile")
         cloud_reply = call_groq_api(query, system_context, groq_key, model)
         if cloud_reply:
             model_name_used = f"Groq {model} (Live Cloud AI)"
-
-    # 4. Attempt OpenRouter API
     elif (provider == "openrouter" or openrouter_key) and openrouter_key:
         cloud_reply = call_openrouter_api(query, system_context, openrouter_key)
         if cloud_reply:
             model_name_used = "OpenRouter (Live Cloud AI)"
 
-    # 5. If Cloud API succeeded, return it
     if cloud_reply:
         return {
             "reply": cloud_reply,
@@ -494,6 +578,15 @@ GUIDELINES:
             "model_used": model_name_used
         }
         
-    # 6. Fallback seamlessly to rock-solid Local Semantic RAG Engine + Wikipedia Educational Base
-    local_result = get_local_semantic_response(query, user_profile, attendance_count, jobs, courses)
-    return local_result
+    return get_local_semantic_response(
+        query=query,
+        user_profile=user_profile,
+        attendance_count=attendance_count,
+        jobs=jobs,
+        courses=courses,
+        total_sessions=total_sessions,
+        enrollments=enrollments,
+        certificates_count=certificates_count,
+        applications_count=applications_count,
+        cohort_summary=cohort_summary,
+    )

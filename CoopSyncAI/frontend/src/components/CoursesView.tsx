@@ -154,22 +154,9 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
       if (res && (res.success || res.enrollment)) {
         setEnrolledCourses(prev => Array.from(new Set([...prev, courseId])));
         const course = courses.find(c => c.id === courseId);
-        if (course && currentUser.student_id) {
-          const courseSkills = getSkillsForCourse(course);
-          const currentSkillsArr = currentUser.skills 
-            ? currentUser.skills.split(',').map(s => s.trim()).filter(Boolean)
-            : [];
-          const combined = Array.from(new Set([...currentSkillsArr, ...courseSkills]));
-          const updatedSkillsStr = combined.join(', ');
-          
-          currentUser.skills = updatedSkillsStr;
-          updateStudentApi(currentUser.student_id, { skills: updatedSkillsStr })
-            .then(() => {
-              setEnrollToast(`🎉 Successfully Enrolled in ${course.title}! LMS Progress & Modules tracking initialized.`);
-              setTimeout(() => setEnrollToast(null), 6000);
-            })
-            .catch(e => console.warn('Skills update error:', e));
-        }
+        // Enrollment starts LMS progress tracking; verified skills are awarded only upon 100% completion.
+        setEnrollToast(`🎉 Enrolled in ${course?.title || 'the course'}! Complete all modules to earn verified skills & certificate.`);
+        setTimeout(() => setEnrollToast(null), 6000);
         confetti({ particleCount: 70, spread: 80, origin: { y: 0.6 } });
         await loadEnrollments();
       }
@@ -196,6 +183,15 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
         setActiveCourseProgress(updated);
         await loadEnrollments();
         if (res.progress_percentage >= 100) {
+          const awarded: string[] = Array.isArray(res.awarded_skills) ? res.awarded_skills : [];
+          if (awarded.length > 0) {
+            const currentSkillsArr = currentUser.skills
+              ? currentUser.skills.split(',').map(s => s.trim()).filter(Boolean)
+              : [];
+            currentUser.skills = Array.from(new Set([...currentSkillsArr, ...awarded])).join(', ');
+            setEnrollToast(`🎓 100% Completed! Verified skills awarded: ${awarded.join(', ')}. You can now claim your certificate.`);
+            setTimeout(() => setEnrollToast(null), 7000);
+          }
           confetti({ particleCount: 100, spread: 90, origin: { y: 0.5 } });
         }
       }

@@ -55,14 +55,13 @@ def generate_dynamic_attendance_qr(session_name="CoopSync Daily Attendance - Hal
 
 def verify_attendance_qr(qr_text: str, student_id: str):
     """
-    Verifies QR token format, signature, expiry, and prevents duplicate student use
+    Verifies QR token format, cryptographic HMAC/SHA-256 signature, expiry, and prevents duplicate student use.
+    Rejects any unrecognized, malformed, or expired QR codes.
     """
-    if not qr_text.startswith("COOPSYNC-ATTENDANCE:"):
-        # Fallback for manual or mock verification
+    if not qr_text or not isinstance(qr_text, str) or not qr_text.startswith("COOPSYNC-ATTENDANCE:"):
         return {
-            "valid": True,
-            "session_name": "Cooperative Skill Training Room A",
-            "message": "Verified Attendance Session"
+            "valid": False,
+            "error": "Invalid QR code format. Must be an active CoopSync attendance session token."
         }
     
     parts = qr_text.split(":")
@@ -70,7 +69,10 @@ def verify_attendance_qr(qr_text: str, student_id: str):
         return {"valid": False, "error": "Malformed QR Code token format"}
         
     session_id = parts[1]
-    expires_at = int(parts[2])
+    try:
+        expires_at = int(parts[2])
+    except ValueError:
+        return {"valid": False, "error": "Malformed QR Code expiration timestamp"}
     token_hash = parts[3]
     session_name = parts[4] if len(parts) > 4 else "CoopSync Classroom"
     

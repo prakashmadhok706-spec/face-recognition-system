@@ -12,7 +12,7 @@ import { ProgrammesView } from './components/ProgrammesView';
 import { LandingPage } from './components/LandingPage';
 import { AttendanceManagerView } from './components/AttendanceManagerView';
 import { EarlyWarningView } from './components/EarlyWarningView';
-import { fetchHealth, fetchStudents, fetchAdmins, syncOfflineAttendance } from './api';
+import { fetchHealth, fetchStudents, fetchAdmins, syncOfflineAttendance, fetchMyProfileApi, getAccessToken, clearAuthTokens } from './api';
 import { UserProfile } from './types';
 
 
@@ -36,7 +36,7 @@ export const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
       const saved = sessionStorage.getItem('coopsync_session');
-      return !!saved;
+      return !!(saved && getAccessToken());
     } catch {
       return false;
     }
@@ -55,10 +55,34 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     checkHealth();
-    loadUsers();
+    if (isAuthenticated && getAccessToken()) {
+      restoreAuthenticatedSession();
+    }
     const interval = setInterval(checkHealth, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isAuthenticated]);
+
+  const restoreAuthenticatedSession = async () => {
+    const profile = await fetchMyProfileApi();
+    if (profile && profile.id) {
+      setCurrentUser({
+        id: profile.id,
+        student_id: profile.student_id || '',
+        roll_number: profile.roll_number || '',
+        name: profile.name,
+        email: profile.email,
+        role: profile.role,
+        department: profile.department || 'General',
+        semester: profile.semester || 'Sem 1',
+        degree: profile.degree,
+        skills: profile.skills || '',
+        avatar: profile.avatar || EMPTY_USER.avatar,
+      });
+      await loadUsers(profile.role);
+    } else {
+      handleLogout();
+    }
+  };
 
   const checkHealth = async () => {
     const health = await fetchHealth();
@@ -70,14 +94,16 @@ export const App: React.FC = () => {
     }
   };
 
-  const loadUsers = async () => {
+  const loadUsers = async (roleOverride?: string) => {
+    const activeRole = roleOverride || currentUser.role;
+    if (!getAccessToken()) return;
     try {
-      const [students, admins] = await Promise.all([
-        fetchStudents(),
-        fetchAdmins()
-      ]);
+      const students = await fetchStudents().catch(() => []);
+      const admins = (activeRole === 'admin' || activeRole === 'ncct_admin')
+        ? await fetchAdmins().catch(() => [])
+        : [];
 
-      const mergedStudents = (students && students.length > 0) ? students.map((s: any) => ({
+      const mergedStudents = Array.isArray(students) ? students.map((s: any) => ({
         id: s.id,
         student_id: s.student_id,
         roll_number: s.roll_number,
@@ -90,7 +116,7 @@ export const App: React.FC = () => {
         avatar: s.avatar
       })) : [];
 
-      const mergedAdmins = (admins && admins.length > 0) ? admins.map((a: any) => ({
+      const mergedAdmins = Array.isArray(admins) ? admins.map((a: any) => ({
         id: a.id,
         student_id: a.student_id,
         roll_number: a.roll_number,
@@ -106,12 +132,6 @@ export const App: React.FC = () => {
 
       const merged = [...mergedStudents, ...mergedAdmins];
       setAllUsers(merged);
-      if (merged.length > 0) {
-        setCurrentUser(prev => {
-          const freshProfile = merged.find(u => u.id === prev.id);
-          return freshProfile || merged[0];
-        });
-      }
     } catch (e) {
       console.warn('Error loading users', e);
     }
@@ -155,6 +175,9 @@ export const App: React.FC = () => {
 
   const handleLogout = () => {
     setIsAuthenticated(false);
+    setCurrentUser(EMPTY_USER);
+    setAllUsers([]);
+    clearAuthTokens();
     try {
       sessionStorage.removeItem('coopsync_session');
     } catch {}

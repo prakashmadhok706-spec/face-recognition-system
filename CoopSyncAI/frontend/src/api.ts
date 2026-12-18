@@ -251,8 +251,9 @@ export async function updateInstitutionConfig(configData: any, requesterRole: st
 }
 
 export async function fetchAttendanceLogs(studentId?: string) {
-  const url = studentId ? `${API_BASE}/attendance/logs?student_id=${studentId}` : `${API_BASE}/attendance/logs`;
-  const res = await fetch(url);
+  const url = studentId ? `${API_BASE}/attendance/logs?student_id=${encodeURIComponent(studentId)}` : `${API_BASE}/attendance/logs`;
+  const res = await apiFetch(url);
+  if (!res.ok) return [];
   return await res.json();
 }
 
@@ -320,8 +321,26 @@ export async function fetchCertificates(studentName?: string) {
   const url = studentName 
     ? `${API_BASE}/certificates?student_name=${encodeURIComponent(studentName)}` 
     : `${API_BASE}/certificates`;
-  const res = await fetch(url);
+  const res = await apiFetch(url);
+  if (!res.ok) return [];
   return await res.json();
+}
+
+export async function downloadCertificatePdfApi(certNo: string) {
+  const res = await apiFetch(`${API_BASE}/certificates/download/${encodeURIComponent(certNo)}`);
+  if (!res.ok) {
+    const err = await safeJson(res);
+    throw new Error(err.detail || err.message || 'Unable to download certificate');
+  }
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `CoopSync_Certificate_${certNo}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
 }
 
 export async function generateCertificate(studentName: string, courseTitle: string) {
@@ -330,12 +349,29 @@ export async function generateCertificate(studentName: string, courseTitle: stri
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ student_name: studentName, course_title: courseTitle }),
   });
-  return await res.json();
+  return await safeJson(res);
 }
 
 export async function fetchJobs(userId: number = 1) {
   const res = await apiFetch(`${API_BASE}/jobs?user_id=${userId}`);
+  if (!res.ok) return [];
   return await res.json();
+}
+
+export async function createJobApi(jobData: any) {
+  const res = await apiFetch(`${API_BASE}/jobs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(jobData),
+  });
+  return await safeJson(res);
+}
+
+export async function deleteJobApi(jobId: number) {
+  const res = await apiFetch(`${API_BASE}/jobs/${jobId}`, {
+    method: 'DELETE',
+  });
+  return await safeJson(res);
 }
 
 export async function applyJob(jobId: number, userId: number, note?: string) {
@@ -344,12 +380,63 @@ export async function applyJob(jobId: number, userId: number, note?: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ job_id: jobId, user_id: userId, note }),
   });
+  return await safeJson(res);
+}
+
+export async function fetchJobApplicationsApi(jobId?: number) {
+  const url = jobId !== undefined ? `${API_BASE}/jobs/applications?job_id=${jobId}` : `${API_BASE}/jobs/applications`;
+  const res = await apiFetch(url);
+  if (!res.ok) return [];
   return await res.json();
+}
+
+export async function updateJobApplicationStatusApi(appId: number, status: string, note?: string) {
+  const res = await apiFetch(`${API_BASE}/jobs/applications/${appId}/status`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, note }),
+  });
+  return await safeJson(res);
 }
 
 export async function fetchAnalytics() {
   const res = await apiFetch(`${API_BASE}/analytics`);
+  return await safeJson(res);
+}
+
+export async function fetchMyAnalyticsApi() {
+  const res = await apiFetch(`${API_BASE}/analytics/me`);
+  if (!res.ok) return null;
   return await res.json();
+}
+
+export async function fetchMyProfileApi() {
+  try {
+    const res = await apiFetch(`${API_BASE}/users/me`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchStudentSkillsApi(studentId: string) {
+  try {
+    const res = await apiFetch(`${API_BASE}/students/${encodeURIComponent(studentId)}/skills`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyStudentSkillApi(studentId: string, skillName: string, level?: string, evidenceRef?: string) {
+  const res = await apiFetch(`${API_BASE}/students/${encodeURIComponent(studentId)}/skills/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ skill_name: skillName, level, evidence_ref: evidenceRef }),
+  });
+  return await safeJson(res);
 }
 
 export async function sendAIChat(query: string, userId: number = 1) {

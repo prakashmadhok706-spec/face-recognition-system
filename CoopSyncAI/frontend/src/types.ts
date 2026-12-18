@@ -72,6 +72,7 @@ export interface CertificateItem {
 
 export interface JobItem {
   id: number;
+  employer_id?: number | null;
   title: string;
   company: string;
   location: string;
@@ -81,22 +82,81 @@ export interface JobItem {
   description: string;
   openings: number;
   deadline: string;
+  status?: string;
+  is_demo?: boolean;
+  min_attendance_pct?: number;
   logo: string;
   skill_match_score: number;
+}
+
+export interface JobApplicationItem {
+  id: number;
+  job_id: number;
+  job_title: string;
+  company: string;
+  user_id: number;
+  applicant_name: string;
+  match_score: number;
+  resume_note: string;
+  status: 'Applied' | 'Shortlisted' | 'Interviewed' | 'Hired' | 'Rejected' | 'Withdrawn' | string;
+  status_history: Array<{ status: string; timestamp: string; updated_by?: string; note?: string }>;
+  applied_at: string | null;
+  updated_at?: string | null;
 }
 
 export interface AnalyticsData {
   metrics: {
     total_students: number;
+    active_students?: number;
+    total_faculty?: number;
+    total_courses?: number;
+    total_jobs?: number;
+    course_enrollments?: number;
+    completed_enrollments?: number;
     present_today: number;
+    today_attendance_rate?: number;
     attendance_rate: number;
+    attendance_percentage?: number;
     course_completion_rate: number;
+    avg_assessment_score?: number;
+    at_risk_students?: number;
+    placement_applications?: number;
+    successful_placements?: number;
     placement_rate: number;
+    certificates_issued?: number;
     anti_spoof_preventions: number;
+    institutional_performance?: number;
   };
-  daily_attendance_trend: Array<{ day: string; present: number; absent: number }>;
+  daily_attendance_trend: Array<{ day: string; date?: string; present: number; absent: number }>;
   department_distribution: Array<{ department: string; students: number; color: string }>;
-  in_demand_skills: Array<{ skill: string; demand: number }>;
+  in_demand_skills: Array<{ skill: string; demand: number; job_count?: number }>;
+}
+
+export interface StudentAnalyticsData {
+  student_id: string;
+  student_name: string;
+  attendance_count: number;
+  total_sessions: number;
+  attendance_percentage: number;
+  weekly_attendance: Array<{ label: string; present: number; absent: number }>;
+  enrolled_courses_count: number;
+  completed_courses_count: number;
+  avg_course_progress: number;
+  course_progress_list: Array<{
+    course_id: number;
+    course_title: string;
+    progress_percentage: number;
+    completed_modules: number;
+    total_modules: number;
+    status: string;
+  }>;
+  avg_assessment_score: number;
+  certificates_count: number;
+  certificates: Array<{ certificate_no: string; course_title: string; grade: string }>;
+  verified_skills: Array<{ skill_name: string; level: string; source: string; verified: boolean; evidence_ref?: string }>;
+  profile_skills: string[];
+  job_matches: Array<{ job_id: number; title: string; company: string; match_score: number; is_demo?: boolean }>;
+  applications_count: number;
 }
 
 // ==============================================================================

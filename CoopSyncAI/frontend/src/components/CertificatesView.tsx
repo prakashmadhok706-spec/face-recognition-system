@@ -9,7 +9,7 @@ import {
   CheckCircle2, 
   FileCheck 
 } from 'lucide-react';
-import { fetchCertificates, generateCertificate, API_BASE } from '../api';
+import { fetchCertificates, generateCertificate, fetchMyEnrollmentsApi, downloadCertificatePdfApi, verifyCertificateApi } from '../api';
 import { CertificateItem, UserProfile } from '../types';
 import confetti from 'canvas-confetti';
 
@@ -20,7 +20,8 @@ interface CertificatesViewProps {
 export const CertificatesView: React.FC<CertificatesViewProps> = ({ currentUser }) => {
   const [certificates, setCertificates] = useState<CertificateItem[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
-  const [verifyModalCert, setVerifyModalCert] = useState<CertificateItem | null>(null);
+  const [verifyModalCert, setVerifyModalCert] = useState<any | null>(null);
+  const [certActionError, setCertActionError] = useState<string | null>(null);
 
   // Load certificates filtered for the current student whenever the user changes
   useEffect(() => {
@@ -30,69 +31,55 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ currentUser 
   const loadCertificates = async () => {
     try {
       const res = await fetchCertificates(currentUser.name);
-      setCertificates(res);
+      if (Array.isArray(res)) setCertificates(res);
     } catch (e) {
       console.error(e);
     }
   };
 
-  // Get the list of courses this student enrolled in (from per-student localStorage)
-  const getEnrolledCourseIds = (): number[] => {
-    try {
-      const key = `coopsync_enrolled_courses_${currentUser.student_id}`;
-      const saved = localStorage.getItem(key);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  };
-
   const handleGenerateCertificatesForEnrolled = async () => {
     setIsGenerating(true);
+    setCertActionError(null);
     try {
-      const enrolledIds = getEnrolledCourseIds();
-      if (enrolledIds.length === 0) {
-        // Fallback: generate for the default course
-        const res = await generateCertificate(
-          currentUser.name,
-          'AI-Enabled Computer Vision & Face Biometrics'
-        );
-        if (res.success) {
-          confetti({ particleCount: 70, spread: 80, origin: { y: 0.5 } });
-          await loadCertificates();
-        }
+      const enrollments = await fetchMyEnrollmentsApi();
+      const completed = Array.isArray(enrollments)
+        ? enrollments.filter((e: any) => e.status === 'Completed' || e.progress_percentage >= 100)
+        : [];
+
+      if (completed.length === 0) {
+        setCertActionError('No completed courses found. Students must complete 100% of course modules before certificate issuance.');
         return;
       }
 
-      // Fetch all courses to map IDs to titles
-      let courseTitles: string[] = [];
-      try {
-        const { fetchCourses } = await import('../api');
-        const allCourses = await fetchCourses();
-        courseTitles = allCourses
-          .filter((c: any) => enrolledIds.includes(c.id))
-          .map((c: any) => c.title as string);
-      } catch {
-        courseTitles = ['AI-Enabled Computer Vision & Face Biometrics'];
-      }
-
       let generated = 0;
-      for (const title of courseTitles) {
-        try {
-          const res = await generateCertificate(currentUser.name, title);
-          if (res.success) generated++;
-        } catch {}
+      for (const enr of completed) {
+        const res = await generateCertificate(currentUser.name, enr.course_title);
+        if (res && res.success) generated++;
       }
 
       if (generated > 0) {
         confetti({ particleCount: 100, spread: 100, origin: { y: 0.5 } });
         await loadCertificates();
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setCertActionError(e.message || 'Certificate generation failed.');
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  const handleDownloadPdf = async (certNo: string) => {
+    setCertActionError(null);
+    try {
+      await downloadCertificatePdfApi(certNo);
+    } catch (e: any) {
+      setCertActionError(e.message || 'Failed to download certificate PDF.');
+    }
+  };
+
+  const handleVerifyLive = async (cert: CertificateItem) => {
+    const liveResult = await verifyCertificateApi(cert.certificate_no);
+    setVerifyModalCert({ ...cert, liveVerification: liveResult });
   };
 
   return (
@@ -138,6 +125,19 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ currentUser 
           </span>
         )}
       </div>
+
+      {certActionError && (
+        <div style={{
+          padding: '12px 16px',
+          borderRadius: '10px',
+          background: 'rgba(239, 68, 68, 0.12)',
+          border: '1px solid rgba(239, 68, 68, 0.3)',
+          color: '#fca5a5',
+          fontSize: '0.85rem'
+        }}>
+          {certActionError}
+        </div>
+      )}
 
       {/* Certificates Grid */}
       <div style={{
@@ -197,18 +197,17 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ currentUser 
 
             {/* Actions */}
             <div style={{ display: 'flex', gap: '10px' }}>
-              <a
-                href={`${API_BASE}/certificates/download/${cert.certificate_no}`}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={() => handleDownloadPdf(cert.certificate_no)}
                 className="gradient-btn"
-                style={{ flex: 1, padding: '10px', fontSize: '0.85rem', textDecoration: 'none' }}
+                style={{ flex: 1, padding: '10px', fontSize: '0.85rem', border: 'none', cursor: 'pointer' }}
               >
                 <Download size={14} /> Download PDF
-              </a>
+              </button>
 
               <button
-                onClick={() => setVerifyModalCert(cert)}
+                onClick={() => handleVerifyLive(cert)}
                 style={{
                   padding: '10px 14px',
                   borderRadius: '10px',
@@ -282,10 +281,10 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ currentUser 
             </div>
 
             <h3 style={{ fontSize: '1.25rem', color: '#f8fafc', marginBottom: '6px' }}>
-              Public Credential Authenticated
+              {verifyModalCert.liveVerification?.valid === false ? 'Credential Invalid / Revoked' : 'Public Credential Authenticated'}
             </h3>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
-              Verified via cryptographic hash and cooperative registration database.
+              Verified live against database certificate registry.
             </p>
 
             <div style={{
@@ -300,10 +299,18 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ currentUser 
               marginBottom: '20px'
             }}>
               <div><span style={{ color: 'var(--text-muted)' }}>Certificate ID:</span> <strong>{verifyModalCert.certificate_no}</strong></div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Recipient:</span> <strong>{verifyModalCert.student_name}</strong></div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Program:</span> <strong>{verifyModalCert.course_title}</strong></div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Grade:</span> <strong style={{ color: '#10b981' }}>{verifyModalCert.grade}</strong></div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Status:</span> <span className="badge badge-emerald" style={{ padding: '2px 8px', fontSize: '0.65rem' }}>OFFICIAL VERIFIED</span></div>
+              <div><span style={{ color: 'var(--text-muted)' }}>Recipient:</span> <strong>{verifyModalCert.liveVerification?.student_name || verifyModalCert.student_name}</strong></div>
+              <div><span style={{ color: 'var(--text-muted)' }}>Program:</span> <strong>{verifyModalCert.liveVerification?.course || verifyModalCert.course_title}</strong></div>
+              <div><span style={{ color: 'var(--text-muted)' }}>Grade:</span> <strong style={{ color: '#10b981' }}>{verifyModalCert.liveVerification?.grade || verifyModalCert.grade}</strong></div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Status:</span>{' '}
+                <span className={verifyModalCert.liveVerification?.valid === false ? 'badge badge-rose' : 'badge badge-emerald'} style={{ padding: '2px 8px', fontSize: '0.65rem' }}>
+                  {verifyModalCert.liveVerification?.status || 'Verified'}
+                </span>
+              </div>
+              {verifyModalCert.liveVerification?.revoked_reason && (
+                <div style={{ color: '#fca5a5', fontSize: '0.78rem' }}>Reason: {verifyModalCert.liveVerification.revoked_reason}</div>
+              )}
             </div>
 
             <button

@@ -156,15 +156,27 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ currentUser }) => {
 
     try {
       const res = await sendAIChat(textToSend, currentUser.id);
-      const aiMsg: Message = {
-        id: String(Date.now() + 1),
-        sender: 'ai',
-        text: res.reply || "I've reviewed your ERP record. You are in good standing.",
-        suggestions: res.suggestions || [],
-        modelUsed: res.model_used,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, aiMsg]);
+      if (res && res.reply) {
+        const aiMsg: Message = {
+          id: String(Date.now() + 1),
+          sender: 'ai',
+          text: res.reply,
+          suggestions: res.suggestions || [],
+          modelUsed: res.model_used,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+        setMessages((prev) => [...prev, aiMsg]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: String(Date.now() + 1),
+            sender: 'ai',
+            text: res?.detail || res?.message || 'Unable to process AI request.',
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ]);
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -238,13 +250,15 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ currentUser }) => {
               <Cpu size={11} /> Cloud AI Active
             </span>
           )}
-          <button
-            onClick={() => setShowSettings((s) => !s)}
-            title="AI Settings – Connect API Key"
-            style={{ background: showSettings ? 'rgba(99,102,241,0.25)' : 'rgba(255,255,255,0.06)', border: `1px solid ${showSettings ? 'rgba(99,102,241,0.5)' : 'rgba(255,255,255,0.12)'}`, borderRadius: '10px', color: showSettings ? '#a5b4fc' : '#94a3b8', padding: '7px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', transition: 'all 0.2s' }}
-          >
-            <Settings size={14} /> ⚙️ AI Settings
-          </button>
+          {(currentUser.role === 'admin' || currentUser.role === 'ncct_admin' || currentUser.role === 'institution_admin') && (
+            <button
+              onClick={() => setShowSettings((s) => !s)}
+              title="AI Settings – Connect API Key"
+              style={{ background: showSettings ? 'rgba(99,102,241,0.25)' : 'rgba(255,255,255,0.06)', border: `1px solid ${showSettings ? 'rgba(99,102,241,0.5)' : 'rgba(255,255,255,0.12)'}`, borderRadius: '10px', color: showSettings ? '#a5b4fc' : '#94a3b8', padding: '7px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', transition: 'all 0.2s' }}
+            >
+              <Settings size={14} /> ⚙️ AI Settings
+            </button>
+          )}
         </div>
       </div>
 

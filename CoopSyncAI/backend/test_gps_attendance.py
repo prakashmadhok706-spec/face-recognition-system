@@ -122,7 +122,7 @@ def test_institution_config_api():
 def test_gps_attendance_scenarios():
     """Test attendance verification under different GPS conditions"""
     # First generate a live dynamic 30s QR session
-    qr_res = api.post("/api/attendance/qr/generate").json()
+    qr_res = api.post("/api/attendance/qr/generate", headers=ADMIN_HEADERS).json()
     token = qr_res.get("raw_token")
     session_id = qr_res.get("session_id")
     log_test("Dynamic 30s QR Generation", bool(token), f"Session: {session_id}")
@@ -140,7 +140,7 @@ def test_gps_attendance_scenarios():
         "longitude": None,
         "accuracy": None
     }
-    res1 = api.post("/api/attendance/qr/verify", json=req_denied).json()
+    res1 = api.post("/api/attendance/qr/verify", json=req_denied, headers=ADMIN_HEADERS).json()
     passed1 = res1.get("success") is False and res1.get("code") == "MISSING_COORDINATES"
     log_test("Reject Missing / Denied Location", passed1, f"Error: {res1.get('error')}")
 
@@ -152,7 +152,7 @@ def test_gps_attendance_scenarios():
         "longitude": 77.2090,
         "accuracy": 10.0
     }
-    res2 = api.post("/api/attendance/qr/verify", json=req_invalid).json()
+    res2 = api.post("/api/attendance/qr/verify", json=req_invalid, headers=ADMIN_HEADERS).json()
     passed2 = res2.get("success") is False and res2.get("code") == "OUT_OF_BOUNDS_COORDINATES"
     log_test("Reject Out-of-bounds Coordinates", passed2, f"Error: {res2.get('error')}")
 
@@ -164,7 +164,7 @@ def test_gps_attendance_scenarios():
         "longitude": 77.20901,
         "accuracy": 145.0  # Accuracy ±145m is too poor
     }
-    res3 = api.post("/api/attendance/qr/verify", json=req_poor).json()
+    res3 = api.post("/api/attendance/qr/verify", json=req_poor, headers=ADMIN_HEADERS).json()
     passed3 = res3.get("success") is False and res3.get("code") == "POOR_ACCURACY"
     log_test("Reject Poor GPS Accuracy (>100m)", passed3, f"Accuracy: 145m, Error: {res3.get('error')}")
 
@@ -177,7 +177,7 @@ def test_gps_attendance_scenarios():
         "longitude": 77.2200,
         "accuracy": 8.0
     }
-    res4 = api.post("/api/attendance/qr/verify", json=req_outside).json()
+    res4 = api.post("/api/attendance/qr/verify", json=req_outside, headers=ADMIN_HEADERS).json()
     passed4 = res4.get("success") is False and res4.get("code") == "OUTSIDE_RADIUS"
     log_test("Reject Outside Geofence Perimeter", passed4, f"Distance: {res4.get('distance')}m, Error: {res4.get('error')}")
 
@@ -192,22 +192,22 @@ def test_gps_attendance_scenarios():
         "session_id": session_id,
         "device_info": "Chrome Mobile / Android (GPS Test Device)"
     }
-    res5 = api.post("/api/attendance/qr/verify", json=req_inside).json()
+    res5 = api.post("/api/attendance/qr/verify", json=req_inside, headers=ADMIN_HEADERS).json()
     passed5 = res5.get("success") is True and res5.get("is_duplicate") is False
     log_test("Accept Inside Geofence Attendance", passed5, f"Distance: {res5.get('distance')}m, Message: {res5.get('message')}")
 
     # --- Test 6A: Duplicate Scan Prevention on Same QR Session ---
-    res6a = api.post("/api/attendance/qr/verify", json=req_inside).json()
+    res6a = api.post("/api/attendance/qr/verify", json=req_inside, headers=ADMIN_HEADERS).json()
     passed6a = res6a.get("valid") is False or "already scanned" in str(res6a.get("error", ""))
     log_test("Block Duplicate QR Session Rescan", passed6a, f"Blocked: {res6a.get('error')}")
 
     # --- Test 6B: Duplicate Attendance Prevention Across Entire Day (Database Check) ---
-    qr_res_new = api.post("/api/attendance/qr/generate").json()
+    qr_res_new = api.post("/api/attendance/qr/generate", headers=ADMIN_HEADERS).json()
     req_inside_new_session = dict(req_inside)
     req_inside_new_session["qr_text"] = qr_res_new.get("raw_token")
     req_inside_new_session["session_id"] = qr_res_new.get("session_id")
 
-    res6b = api.post("/api/attendance/qr/verify", json=req_inside_new_session).json()
+    res6b = api.post("/api/attendance/qr/verify", json=req_inside_new_session, headers=ADMIN_HEADERS).json()
     passed6b = res6b.get("is_duplicate") is True and res6b.get("code") == "DUPLICATE_ATTENDANCE"
     log_test("Block Duplicate Attendance Across Entire Day (DB Level)", passed6b, f"Message: {res6b.get('message')}")
 

@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  Users, 
-  CalendarCheck, 
-  GraduationCap, 
-  Briefcase, 
-  TrendingUp, 
-  ShieldAlert, 
-  Download, 
-  PieChart as PieIcon, 
-  BarChart2, 
+import {
+  Users,
+  CalendarCheck,
+  GraduationCap,
+  Briefcase,
+  TrendingUp,
+  ShieldAlert,
+  Download,
+  PieChart as PieIcon,
+  BarChart2,
   Sparkles,
   CheckCircle2,
   AlertTriangle,
@@ -16,11 +16,10 @@ import {
   BookOpen,
   Code2,
   Target,
-  Clock,
   Layers
 } from 'lucide-react';
-import { fetchAnalytics, fetchAttendanceLogs } from '../api';
-import { AnalyticsData, UserProfile } from '../types';
+import { fetchAnalytics, fetchMyAnalyticsApi, fetchAttendanceLogs } from '../api';
+import { AnalyticsData, StudentAnalyticsData, UserProfile } from '../types';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -54,45 +53,74 @@ interface AnalyticsViewProps {
 
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ currentUser, setActiveTab }) => {
   const [data, setData] = useState<AnalyticsData | null>(null);
-  const [studentLogs, setStudentLogs] = useState<any[]>([]);
+  const [studentData, setStudentData] = useState<StudentAnalyticsData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isStudent = currentUser?.role === 'student';
 
   useEffect(() => {
     loadAnalytics(true);
-    if (isStudent && currentUser?.student_id) {
-      fetchAttendanceLogs(currentUser.student_id).then(logs => {
-        if (Array.isArray(logs)) setStudentLogs(logs);
-      }).catch(() => {});
-    }
     const interval = setInterval(() => {
       loadAnalytics(false);
-    }, 6000);
+    }, 10000);
     return () => clearInterval(interval);
   }, [currentUser?.student_id, isStudent]);
 
   const loadAnalytics = async (showLoading = false) => {
     try {
       if (showLoading) setIsLoading(true);
-      const res = await fetchAnalytics();
-      setData(res);
-    } catch (e) {
+      setErrorMsg(null);
+      if (isStudent) {
+        const res = await fetchMyAnalyticsApi();
+        if (res && typeof res.attendance_percentage === 'number') {
+          setStudentData(res);
+        }
+      } else {
+        const res = await fetchAnalytics();
+        if (res && res.metrics) {
+          setData(res);
+        }
+      }
+    } catch (e: any) {
       console.error('Failed to load analytics', e);
+      setErrorMsg('Unable to load analytics from backend database.');
     } finally {
       if (showLoading) setIsLoading(false);
     }
   };
 
-  const handleExportCSV = () => {
-    const csvContent = "data:text/csv;charset=utf-8,Date,Student,Roll,Method,Status\n";
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `CoopSync_Attendance_Report_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleExportCSV = async () => {
+    try {
+      const logs = await fetchAttendanceLogs();
+      const rows = Array.isArray(logs) ? logs : [];
+      const header = 'ID,Student ID,Student Name,Date,Time,Method,Status,Geofence Status\n';
+      const body = rows
+        .map((r: any) =>
+          [
+            r.id,
+            `"${(r.student_id || '').replace(/"/g, '""')}"`,
+            `"${(r.student_name || '').replace(/"/g, '""')}"`,
+            r.date || '',
+            r.time || '',
+            `"${(r.method || '').replace(/"/g, '""')}"`,
+            `"${(r.status || '').replace(/"/g, '""')}"`,
+            `"${(r.geofence_status || '').replace(/"/g, '""')}"`
+          ].join(',')
+        )
+        .join('\n');
+      const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `CoopSync_Attendance_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('CSV export error:', err);
+    }
   };
 
   const chartOptions: any = {
@@ -118,131 +146,86 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ currentUser, setAc
         ticks: { color: '#94a3b8' }
       },
       y: {
+        beginAtZero: true,
         grid: { color: 'rgba(255, 255, 255, 0.05)' },
         ticks: { color: '#94a3b8' }
       }
     }
   };
 
-  // -------------------------------------------------------------
-  // STUDENT SPECIFIC GRAPHS & METRICS
-  // -------------------------------------------------------------
-  const studentWeeklyAttendanceData = {
-    labels: ['Week 1 (Oct)', 'Week 2 (Oct)', 'Week 3 (Oct)', 'Week 4 (Oct)', 'Current Week'],
-    datasets: [
-      {
-        label: 'Attended Classes',
-        data: [5, 5, 4, 5, 4],
-        backgroundColor: '#10b981',
-        borderRadius: 6,
-      },
-      {
-        label: 'Missed / Absent',
-        data: [0, 0, 1, 0, 1],
-        backgroundColor: 'rgba(239, 68, 68, 0.55)',
-        borderRadius: 6,
-      },
-    ],
-  };
-
-  const studentCourseAttendanceDoughnut = {
-    labels: [
-      'AI Biometrics & Vision (94%)',
-      'Computer Vision & OpenCV (91%)',
-      'Full-Stack Web & ERP (88%)',
-      'Agri-IoT & Cold Storage (96%)'
-    ],
-    datasets: [
-      {
-        data: [94, 91, 88, 96],
-        backgroundColor: ['#6366f1', '#06b6d4', '#10b981', '#f59e0b'],
-        borderWidth: 0,
-      },
-    ],
-  };
-
-  // Student Tech Stack Proficiency parsed from currentUser.skills
-  const parsedSkills = (currentUser?.skills || 'Python, OpenCV, Machine Learning, React, FastAPI')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean);
-
-  const studentSkillCompetencyData = {
-    labels: parsedSkills.slice(0, 7),
-    datasets: [
-      {
-        label: 'Verified Skill Proficiency (%)',
-        data: [95, 92, 88, 90, 85, 82, 80].slice(0, parsedSkills.length),
-        backgroundColor: [
-          '#6366f1',
-          '#06b6d4',
-          '#10b981',
-          '#3b82f6',
-          '#ec4899',
-          '#f59e0b',
-          '#8b5cf6'
-        ].slice(0, parsedSkills.length),
-        borderRadius: 6,
-      }
-    ]
-  };
-
-  const studentPlacementReadinessData = {
-    labels: ['AgriCoop Vision Eng', 'Sahakar FinTech Intern', 'NCDC ERP Associate', 'AMUL Operations'],
-    datasets: [
-      {
-        label: 'AI Competency Match %',
-        data: [94, 91, 85, 78],
-        backgroundColor: ['#10b981', '#06b6d4', '#6366f1', '#f59e0b'],
-        borderRadius: 6,
-      }
-    ]
-  };
-
-  // -------------------------------------------------------------
-  // ADMIN SPECIFIC GRAPHS & METRICS
-  // -------------------------------------------------------------
-  const adminBarChartData = {
-    labels: data?.daily_attendance_trend?.map(d => d.day) || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-    datasets: [
-      {
-        label: 'Present Students',
-        data: data?.daily_attendance_trend?.map(d => d.present) || [42, 45, 48, 44, 46],
-        backgroundColor: '#6366f1',
-        borderRadius: 6,
-      },
-      {
-        label: 'Absent / On Leave',
-        data: data?.daily_attendance_trend?.map(d => d.absent) || [6, 3, 0, 4, 2],
-        backgroundColor: 'rgba(239, 68, 68, 0.45)',
-        borderRadius: 6,
-      },
-    ],
-  };
-
-  const adminDoughnutData = {
-    labels: data?.department_distribution?.map(d => d.department) || [
-      'Computer Science', 'Agri-Tech', 'FinTech', 'Logistics'
-    ],
-    datasets: [
-      {
-        data: data?.department_distribution?.map(d => d.students) || [28, 16, 12, 8],
-        backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#ec4899'],
-        borderWidth: 0,
-      },
-    ],
-  };
+  if (isLoading) {
+    return (
+      <div className="glass-panel" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+        Loading real-time database analytics...
+      </div>
+    );
+  }
 
   // ==============================================================
-  // RENDER: STUDENT PORTAL GRAPHS & PERFORMANCE DASHBOARD
+  // STUDENT PORTAL DASHBOARD (100% REAL DATABASE METRICS)
   // ==============================================================
   if (isStudent) {
-    const attendancePct = 88.5;
-    const isEligibleForExams = attendancePct >= 75.0;
+    const attendancePct = studentData?.attendance_percentage ?? 0;
+    const totalSessions = studentData?.total_sessions ?? 0;
+    const attendanceCount = studentData?.attendance_count ?? 0;
+    const isEligibleForExams = totalSessions > 0 && attendancePct >= 75.0;
+
+    const weeklyLabels = studentData?.weekly_attendance?.map(w => w.label) || [];
+    const studentWeeklyAttendanceData = {
+      labels: weeklyLabels,
+      datasets: [
+        {
+          label: 'Attended',
+          data: studentData?.weekly_attendance?.map(w => w.present) || [],
+          backgroundColor: '#10b981',
+          borderRadius: 6,
+        },
+        {
+          label: 'Absent',
+          data: studentData?.weekly_attendance?.map(w => w.absent) || [],
+          backgroundColor: 'rgba(239, 68, 68, 0.55)',
+          borderRadius: 6,
+        },
+      ],
+    };
+
+    const courseList = studentData?.course_progress_list || [];
+    const studentCourseProgressDoughnut = {
+      labels: courseList.map(c => `${c.course_title} (${c.progress_percentage}%)`),
+      datasets: [
+        {
+          data: courseList.map(c => c.progress_percentage),
+          backgroundColor: ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#ec4899'],
+          borderWidth: 0,
+        },
+      ],
+    };
+
+    const verifiedSkills = studentData?.verified_skills || [];
+    const jobMatches = studentData?.job_matches || [];
+    const topMatch = jobMatches[0];
+
+    const studentPlacementReadinessData = {
+      labels: jobMatches.map(j => j.title),
+      datasets: [
+        {
+          label: 'Skill Match %',
+          data: jobMatches.map(j => j.match_score),
+          backgroundColor: ['#10b981', '#06b6d4', '#6366f1', '#f59e0b', '#8b5cf6'].slice(0, jobMatches.length),
+          borderRadius: 6,
+        }
+      ]
+    };
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        {/* Student Welcome & Examination Eligibility Banner */}
+        {errorMsg && (
+          <div className="glass-panel" style={{ padding: '12px 16px', color: '#fca5a5', borderColor: 'rgba(239,68,68,0.3)' }}>
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Welcome & Eligibility Banner */}
         <div className="glass-panel" style={{
           padding: '26px',
           display: 'flex',
@@ -250,7 +233,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ currentUser, setAc
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: '16px',
-          borderLeft: isEligibleForExams ? '4px solid #10b981' : '4px solid #ef4444'
+          borderLeft: isEligibleForExams ? '4px solid #10b981' : '4px solid #f59e0b'
         }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -262,277 +245,192 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ currentUser, setAc
               </span>
             </div>
             <p style={{ color: 'var(--text-secondary)', marginTop: '4px', maxWidth: '750px' }}>
-              Logged in as: <strong style={{ color: '#f8fafc' }}>{currentUser?.name}</strong> (Roll: {currentUser?.roll_number} | ID: {currentUser?.student_id}).
-              Live multi-metric performance graphs tracking attendance eligibility, course completion, and placement competencies.
+              Logged in as: <strong style={{ color: '#f8fafc' }}>{currentUser?.name}</strong> (ID: {currentUser?.student_id || currentUser?.id}).
+              All metrics below are computed directly from database records.
             </p>
           </div>
 
-          {/* 75% Examination Requirement Status Badge */}
           <div style={{
             display: 'flex',
             alignItems: 'center',
             gap: '10px',
-            background: isEligibleForExams ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+            background: isEligibleForExams ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
             padding: '12px 18px',
             borderRadius: '12px',
-            border: isEligibleForExams ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)'
+            border: isEligibleForExams ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(245, 158, 11, 0.3)'
           }}>
-            {isEligibleForExams ? (
-              <CheckCircle2 size={24} color="#10b981" />
-            ) : (
-              <AlertTriangle size={24} color="#ef4444" />
-            )}
+            {isEligibleForExams ? <CheckCircle2 size={24} color="#10b981" /> : <AlertTriangle size={24} color="#f59e0b" />}
             <div>
-              <div style={{
-                fontSize: '0.92rem',
-                fontWeight: 700,
-                color: isEligibleForExams ? '#34d399' : '#fca5a5'
-              }}>
-                {isEligibleForExams ? 'Examination Eligible' : 'Attendance Shortage Alert'}
+              <div style={{ fontSize: '0.92rem', fontWeight: 700, color: isEligibleForExams ? '#34d399' : '#fbbf24' }}>
+                {totalSessions === 0
+                  ? 'No Sessions Recorded Yet'
+                  : isEligibleForExams
+                  ? 'Examination Eligible'
+                  : 'Below 75% Threshold'}
               </div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                {isEligibleForExams ? `${attendancePct}% ≥ 75% NCCT Exam Threshold` : `${attendancePct}% < 75% Minimum Required`}
+                {totalSessions === 0
+                  ? 'Attendance will appear once sessions are logged'
+                  : `${attendancePct}% (${attendanceCount}/${totalSessions} sessions)`}
               </div>
             </div>
           </div>
         </div>
 
-        {/* 4 Student KPI Metric Cards */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-          gap: '20px'
-        }}>
-          {/* KPI 1: Attendance Rate */}
+        {/* 4 Real Student KPI Cards */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px' }}>
           <div className="glass-card-interactive stat-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                Overall Attendance
-              </span>
-              <div style={{
-                width: '36px', height: '36px', borderRadius: '10px',
-                background: 'rgba(16, 185, 129, 0.2)', display: 'flex',
-                alignItems: 'center', justifyContent: 'center'
-              }}>
-                <CalendarCheck size={18} color="#34d399" />
-              </div>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Overall Attendance</span>
+              <CalendarCheck size={18} color="#34d399" />
             </div>
             <div style={{ marginTop: '16px' }}>
-              <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#f8fafc' }}>
-                {attendancePct}%
-              </h3>
+              <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#f8fafc' }}>{attendancePct}%</h3>
               <span style={{ fontSize: '0.75rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                <CheckCircle2 size={12} /> 23 / 26 Lecture Sessions Attended
+                <CheckCircle2 size={12} /> {attendanceCount} / {totalSessions} Campus Sessions
               </span>
             </div>
           </div>
 
-          {/* KPI 2: Academic Credits */}
           <div className="glass-card-interactive stat-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                Course Credits Earned
-              </span>
-              <div style={{
-                width: '36px', height: '36px', borderRadius: '10px',
-                background: 'rgba(99, 102, 241, 0.2)', display: 'flex',
-                alignItems: 'center', justifyContent: 'center'
-              }}>
-                <BookOpen size={18} color="#818cf8" />
-              </div>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>LMS Course Progress</span>
+              <BookOpen size={18} color="#818cf8" />
             </div>
             <div style={{ marginTop: '16px' }}>
               <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#f8fafc' }}>
-                18 <span style={{ fontSize: '1.1rem', color: 'var(--text-muted)' }}>/ 24 Credits</span>
+                {studentData?.avg_course_progress ?? 0}%
               </h3>
               <span style={{ fontSize: '0.75rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                <Layers size={12} /> 75% Degree Curriculum Completed
+                <Layers size={12} /> {studentData?.completed_courses_count ?? 0} / {studentData?.enrolled_courses_count ?? 0} Enrolled Courses Completed
               </span>
             </div>
           </div>
 
-          {/* KPI 3: Verified Digital Certificates */}
           <div className="glass-card-interactive stat-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                Verified Credentials
-              </span>
-              <div style={{
-                width: '36px', height: '36px', borderRadius: '10px',
-                background: 'rgba(245, 158, 11, 0.2)', display: 'flex',
-                alignItems: 'center', justifyContent: 'center'
-              }}>
-                <Award size={18} color="#fbbf24" />
-              </div>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Verified Credentials</span>
+              <Award size={18} color="#fbbf24" />
             </div>
             <div style={{ marginTop: '16px' }}>
               <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#f8fafc' }}>
-                1 Issued
+                {studentData?.certificates_count ?? 0} Issued
               </h3>
               <span style={{ fontSize: '0.75rem', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                <Sparkles size={12} /> Grade A+ in AI Biometrics
+                <Sparkles size={12} /> Avg Assessment: {studentData?.avg_assessment_score ?? 0}%
               </span>
             </div>
           </div>
 
-          {/* KPI 4: Top Cooperative Match */}
           <div className="glass-card-interactive stat-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                Top Job Placement Match
-              </span>
-              <div style={{
-                width: '36px', height: '36px', borderRadius: '10px',
-                background: 'rgba(6, 182, 212, 0.2)', display: 'flex',
-                alignItems: 'center', justifyContent: 'center'
-              }}>
-                <Target size={18} color="#22d3ee" />
-              </div>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Top Job Match</span>
+              <Target size={18} color="#22d3ee" />
             </div>
             <div style={{ marginTop: '16px' }}>
               <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#38bdf8' }}>
-                94% Match
+                {topMatch ? `${topMatch.match_score}% Match` : 'No Jobs'}
               </h3>
               <span style={{ fontSize: '0.75rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                <Briefcase size={12} /> Junior AI Vision Engineer (AgriCoop)
+                <Briefcase size={12} /> {topMatch ? topMatch.title : `${studentData?.applications_count ?? 0} Applications`}
               </span>
             </div>
           </div>
         </div>
 
-        {/* 2-Column Section: Graphs Row 1 */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
-          gap: '24px'
-        }}>
-          {/* Graph 1: Personal Attendance Trend */}
+        {/* Graphs Row 1 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '24px' }}>
           <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <BarChart2 size={18} color="#10b981" />
-                <h3 style={{ fontSize: '1.1rem' }}>Personal Weekly Attendance Trend</h3>
-              </div>
-              <span className="badge badge-emerald" style={{ fontSize: '0.7rem' }}>
-                Target: ≥ 75%
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <BarChart2 size={18} color="#10b981" />
+              <h3 style={{ fontSize: '1.1rem' }}>Session Attendance History</h3>
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-              Tracking attendance consistency across recent academic weeks. Red indicates absent or on-leave sessions.
-            </p>
-            <div style={{ height: '260px', width: '100%' }}>
-              <Bar data={studentWeeklyAttendanceData} options={chartOptions} />
-            </div>
-          </div>
-
-          {/* Graph 2: Course-Wise Attendance Distribution */}
-          <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <PieIcon size={18} color="#06b6d4" />
-                <h3 style={{ fontSize: '1.1rem' }}>Course-Wise Attendance Ratios</h3>
-              </div>
-              <span className="badge badge-cyan" style={{ fontSize: '0.7rem' }}>
-                4 Active Courses
-              </span>
-            </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-              Breakdown of verified attendance percentages across enrolled engineering and cooperative modules.
-            </p>
             <div style={{ height: '260px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Doughnut 
-                data={studentCourseAttendanceDoughnut} 
-                options={{ 
-                  responsive: true, 
-                  maintainAspectRatio: false, 
-                  plugins: { 
-                    legend: { 
-                      position: 'right', 
-                      labels: { color: '#94a3b8', font: { size: 11 } } 
-                    } 
-                  } 
-                }} 
-              />
+              {weeklyLabels.length > 0 ? (
+                <Bar data={studentWeeklyAttendanceData} options={chartOptions} />
+              ) : (
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>No attendance dates recorded in database yet.</span>
+              )}
+            </div>
+          </div>
+
+          <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <PieIcon size={18} color="#06b6d4" />
+              <h3 style={{ fontSize: '1.1rem' }}>Enrolled Course Completion (%)</h3>
+            </div>
+            <div style={{ height: '260px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {courseList.length > 0 ? (
+                <Doughnut
+                  data={studentCourseProgressDoughnut}
+                  options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 11 } } } } }}
+                />
+              ) : (
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Not enrolled in any LMS courses yet.</span>
+              )}
             </div>
           </div>
         </div>
 
-        {/* 2-Column Section: Graphs Row 2 */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
-          gap: '24px'
-        }}>
-          {/* Graph 3: Tech Stack & Skill Competency */}
+        {/* Graphs Row 2 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '24px' }}>
           <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Code2 size={18} color="#6366f1" />
-                <h3 style={{ fontSize: '1.1rem' }}>Tech Stack & Competency Scores</h3>
+                <h3 style={{ fontSize: '1.1rem' }}>Verified Skills & Evidence</h3>
               </div>
               <span className="badge badge-indigo" style={{ fontSize: '0.7rem' }}>
-                ERP Verified
+                {verifiedSkills.length} Verified
               </span>
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-              Algorithmically calculated proficiency based on completed labs, assignments, and practical sessions.
-            </p>
-            <div style={{ height: '260px', width: '100%' }}>
-              <Bar 
-                data={studentSkillCompetencyData} 
-                options={{
-                  ...chartOptions,
-                  indexAxis: 'y' as const,
-                  scales: {
-                    x: {
-                      min: 0,
-                      max: 100,
-                      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                      ticks: { color: '#94a3b8' }
-                    },
-                    y: {
-                      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                      ticks: { color: '#cbd5e1', font: { weight: '600' } }
-                    }
-                  }
-                }} 
-              />
-            </div>
+            {verifiedSkills.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {verifiedSkills.map((sk, idx) => (
+                  <div key={idx} style={{ background: 'rgba(255,255,255,0.03)', padding: '10px 14px', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <strong style={{ color: '#f8fafc', fontSize: '0.88rem' }}>{sk.skill_name}</strong>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        {sk.source} {sk.evidence_ref ? `• ${sk.evidence_ref}` : ''}
+                      </div>
+                    </div>
+                    <span className="badge badge-emerald" style={{ fontSize: '0.7rem' }}>{sk.level}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', padding: '20px 0' }}>
+                No course-verified skills recorded yet. Complete a course (100%) to earn verified skills.
+                {studentData?.profile_skills && studentData.profile_skills.length > 0 && (
+                  <div style={{ marginTop: '10px' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Self-listed profile skills: </span>
+                    {studentData.profile_skills.join(', ')}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Graph 4: AI Skill-to-Job Placement Readiness */}
           <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Target size={18} color="#f59e0b" />
-                <h3 style={{ fontSize: '1.1rem' }}>Cooperative Job Match Projections</h3>
-              </div>
-              <span className="badge badge-gold" style={{ fontSize: '0.7rem' }}>
-                AI Semantic Match
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Target size={18} color="#f59e0b" />
+              <h3 style={{ fontSize: '1.1rem' }}>Job Skill Overlap (Database Listings)</h3>
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-              Calculates your live profile compatibility against current job postings from AMUL, IFFCO, and Sahakar FinTech.
-            </p>
-            <div style={{ height: '260px', width: '100%' }}>
-              <Bar 
-                data={studentPlacementReadinessData} 
-                options={{
-                  ...chartOptions,
-                  scales: {
-                    x: {
-                      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                      ticks: { color: '#94a3b8', font: { size: 10 } }
-                    },
-                    y: {
-                      min: 0,
-                      max: 100,
-                      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                      ticks: { color: '#94a3b8' }
+            <div style={{ height: '260px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {jobMatches.length > 0 ? (
+                <Bar
+                  data={studentPlacementReadinessData}
+                  options={{
+                    ...chartOptions,
+                    scales: {
+                      x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                      y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }
                     }
-                  }
-                }} 
-              />
+                  }}
+                />
+              ) : (
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>No open job postings available in database.</span>
+              )}
             </div>
           </div>
         </div>
@@ -541,11 +439,47 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ currentUser, setAc
   }
 
   // ==============================================================
-  // RENDER: INSTITUTION ADMIN ANALYTICS DASHBOARD
+  // ADMIN / TRAINER ANALYTICS DASHBOARD (100% REAL DATABASE METRICS)
   // ==============================================================
+  const metrics = data?.metrics;
+  const adminBarChartData = {
+    labels: data?.daily_attendance_trend?.map(d => d.day) || [],
+    datasets: [
+      {
+        label: 'Present Students',
+        data: data?.daily_attendance_trend?.map(d => d.present) || [],
+        backgroundColor: '#6366f1',
+        borderRadius: 6,
+      },
+      {
+        label: 'Absent / Not Recorded',
+        data: data?.daily_attendance_trend?.map(d => d.absent) || [],
+        backgroundColor: 'rgba(239, 68, 68, 0.45)',
+        borderRadius: 6,
+      },
+    ],
+  };
+
+  const deptList = data?.department_distribution || [];
+  const adminDoughnutData = {
+    labels: deptList.map(d => d.department),
+    datasets: [
+      {
+        data: deptList.map(d => d.students),
+        backgroundColor: deptList.map(d => d.color || '#6366f1'),
+        borderWidth: 0,
+      },
+    ],
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Top Banner */}
+      {errorMsg && (
+        <div className="glass-panel" style={{ padding: '12px 16px', color: '#fca5a5' }}>
+          {errorMsg}
+        </div>
+      )}
+
       <div className="glass-panel" style={{
         padding: '24px',
         display: 'flex',
@@ -561,231 +495,169 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ currentUser, setAc
               Cooperative ERP Intelligence & Analytics
             </h2>
             <span className="badge badge-indigo">
-              <TrendingUp size={12} /> Real-Time Telemetry
+              <TrendingUp size={12} /> Live Database Telemetry
             </span>
           </div>
           <p style={{ color: 'var(--text-secondary)', marginTop: '4px', maxWidth: '750px' }}>
-            Centralized capacity building metrics: multi-modal biometric attendance, course completion rates, 
-            and AI employment readiness across regional cooperative institutes.
+            Real-time institutional KPIs calculated strictly from SQL aggregations across users, enrollments, assessments, attendance, and placements.
           </p>
         </div>
 
-        <button
-          onClick={handleExportCSV}
-          className="gradient-btn"
-          style={{ padding: '10px 18px', fontSize: '0.85rem' }}
-        >
+        <button onClick={handleExportCSV} className="gradient-btn" style={{ padding: '10px 18px', fontSize: '0.85rem' }}>
           <Download size={16} /> Export Attendance CSV
         </button>
       </div>
 
-      {/* 4 Metric Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-        gap: '20px'
-      }}>
-        {/* Metric 1 */}
+      {/* Primary KPI Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '18px' }}>
         <div className="glass-card-interactive stat-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Total ERP Students
-            </span>
-            <div style={{
-              width: '36px', height: '36px', borderRadius: '10px',
-              background: 'rgba(99, 102, 241, 0.2)', display: 'flex',
-              alignItems: 'center', justifyContent: 'center'
-            }}>
-              <Users size={18} color="#818cf8" />
-            </div>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total / Active Students</span>
+            <Users size={18} color="#818cf8" />
           </div>
-          <div style={{ marginTop: '16px' }}>
-            <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#f8fafc' }}>
-              {data?.metrics?.total_students || 3}
+          <div style={{ marginTop: '14px' }}>
+            <h3 style={{ fontSize: '1.9rem', fontWeight: 800, color: '#f8fafc' }}>
+              {metrics?.total_students ?? 0} <span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>/ {metrics?.active_students ?? 0} active</span>
             </h3>
-            <span style={{ fontSize: '0.75rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-              <TrendingUp size={12} /> +100% Verified in System
+            <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>Faculty / Trainers: {metrics?.total_faculty ?? 0}</span>
+          </div>
+        </div>
+
+        <div className="glass-card-interactive stat-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Overall Attendance</span>
+            <CalendarCheck size={18} color="#34d399" />
+          </div>
+          <div style={{ marginTop: '14px' }}>
+            <h3 style={{ fontSize: '1.9rem', fontWeight: 800, color: '#f8fafc' }}>{metrics?.attendance_rate ?? 0}%</h3>
+            <span style={{ fontSize: '0.74rem', color: '#38bdf8' }}>
+              Present Today: {metrics?.present_today ?? 0} ({metrics?.today_attendance_rate ?? 0}%)
             </span>
           </div>
         </div>
 
-        {/* Metric 2 */}
         <div className="glass-card-interactive stat-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Present Today
-            </span>
-            <div style={{
-              width: '36px', height: '36px', borderRadius: '10px',
-              background: 'rgba(16, 185, 129, 0.2)', display: 'flex',
-              alignItems: 'center', justifyContent: 'center'
-            }}>
-              <CalendarCheck size={18} color="#34d399" />
-            </div>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Course Completion</span>
+            <GraduationCap size={18} color="#fbbf24" />
           </div>
-          <div style={{ marginTop: '16px' }}>
-            <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#f8fafc' }}>
-              {data?.metrics?.attendance_rate || 92.4}%
-            </h3>
-            <span style={{ fontSize: '0.75rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-              <Sparkles size={12} /> Face + QR Verified
+          <div style={{ marginTop: '14px' }}>
+            <h3 style={{ fontSize: '1.9rem', fontWeight: 800, color: '#f8fafc' }}>{metrics?.course_completion_rate ?? 0}%</h3>
+            <span style={{ fontSize: '0.74rem', color: '#fbbf24' }}>
+              {metrics?.completed_enrollments ?? 0} / {metrics?.course_enrollments ?? 0} Enrollments ({metrics?.total_courses ?? 0} Courses)
             </span>
           </div>
         </div>
 
-        {/* Metric 3 */}
         <div className="glass-card-interactive stat-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Course Completion
-            </span>
-            <div style={{
-              width: '36px', height: '36px', borderRadius: '10px',
-              background: 'rgba(245, 158, 11, 0.2)', display: 'flex',
-              alignItems: 'center', justifyContent: 'center'
-            }}>
-              <GraduationCap size={18} color="#fbbf24" />
-            </div>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Placements & Certs</span>
+            <Briefcase size={18} color="#22d3ee" />
           </div>
-          <div style={{ marginTop: '16px' }}>
-            <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#f8fafc' }}>
-              {data?.metrics?.course_completion_rate || 78.5}%
-            </h3>
-            <span style={{ fontSize: '0.75rem', color: '#fbbf24', marginTop: '4px', display: 'block' }}>
-              Eligible for Verified Certificates
+          <div style={{ marginTop: '14px' }}>
+            <h3 style={{ fontSize: '1.9rem', fontWeight: 800, color: '#f8fafc' }}>{metrics?.placement_rate ?? 0}%</h3>
+            <span style={{ fontSize: '0.74rem', color: '#10b981' }}>
+              Apps: {metrics?.placement_applications ?? 0} (Hired: {metrics?.successful_placements ?? 0}) • Certs: {metrics?.certificates_issued ?? 0}
             </span>
           </div>
         </div>
 
-        {/* Metric 4 */}
         <div className="glass-card-interactive stat-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Placement Rate
-            </span>
-            <div style={{
-              width: '36px', height: '36px', borderRadius: '10px',
-              background: 'rgba(6, 182, 212, 0.2)', display: 'flex',
-              alignItems: 'center', justifyContent: 'center'
-            }}>
-              <Briefcase size={18} color="#22d3ee" />
-            </div>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Academic & Risk Health</span>
+            <ShieldAlert size={18} color="#f87171" />
           </div>
-          <div style={{ marginTop: '16px' }}>
-            <h3 style={{ fontSize: '2rem', fontWeight: 800, color: '#f8fafc' }}>
-              {data?.metrics?.placement_rate || 84.0}%
-            </h3>
-            <span style={{ fontSize: '0.75rem', color: '#10b981', marginTop: '4px', display: 'block' }}>
-              Top Cooperative Sectors
+          <div style={{ marginTop: '14px' }}>
+            <h3 style={{ fontSize: '1.9rem', fontWeight: 800, color: '#f8fafc' }}>{metrics?.avg_assessment_score ?? 0}% Avg</h3>
+            <span style={{ fontSize: '0.74rem', color: '#fca5a5' }}>
+              At-Risk: {metrics?.at_risk_students ?? 0} • Institutional Index: {metrics?.institutional_performance ?? 0}%
             </span>
           </div>
         </div>
       </div>
 
-      {/* Early Warning AI Quick Diagnostic Banner */}
-      <div className="glass-panel" style={{ 
+      {/* Early Warning Quick Banner */}
+      <div className="glass-panel" style={{
         padding: '20px 24px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '16px',
-        background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, rgba(245, 158, 11, 0.05) 50%, rgba(99, 102, 241, 0.08) 100%)',
+        background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, rgba(99, 102, 241, 0.08) 100%)',
         border: '1px solid rgba(239, 68, 68, 0.25)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ 
-            width: '46px',
-            height: '46px',
-            borderRadius: '12px',
-            background: 'rgba(239, 68, 68, 0.15)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#ef4444'
-          }}>
-            <ShieldAlert size={26} />
-          </div>
+          <ShieldAlert size={28} color="#ef4444" />
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
-                AI Student Early Warning & Performance Prediction Active
-              </h4>
-              <span className="badge badge-rose">ML Prediction Pipeline</span>
-            </div>
+            <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+              Early Warning & Risk Prediction ({metrics?.at_risk_students ?? 0} High-Risk Flagged)
+            </h4>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
-              Real-time academic failure and debarment risk monitoring, multi-dimensional assessment tracking, and prescriptive faculty intervention management.
+              Statistical risk scoring computed from attendance, assessments, and LMS enrollments.
             </p>
           </div>
         </div>
-
         {setActiveTab && (
-          <button
-            onClick={() => setActiveTab('early-warning')}
-            className="gradient-btn gradient-btn-danger"
-            style={{ padding: '8px 18px', fontSize: '0.85rem' }}
-          >
+          <button onClick={() => setActiveTab('early-warning')} className="gradient-btn gradient-btn-danger" style={{ padding: '8px 18px', fontSize: '0.85rem' }}>
             Open Early Warning Dashboard →
           </button>
         )}
       </div>
 
       {/* Charts 2-Column Section */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
-        gap: '24px'
-      }}>
-        {/* Attendance Trend Chart */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '24px' }}>
         <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <BarChart2 size={18} color="#6366f1" />
-            <h3 style={{ fontSize: '1.1rem' }}>Weekly Attendance Consistency Trend</h3>
+            <h3 style={{ fontSize: '1.1rem' }}>5-Day Attendance Trend</h3>
           </div>
-          <div style={{ height: '260px', width: '100%' }}>
-            <Bar data={adminBarChartData} options={chartOptions} />
+          <div style={{ height: '260px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {(data?.daily_attendance_trend?.length ?? 0) > 0 ? (
+              <Bar data={adminBarChartData} options={chartOptions} />
+            ) : (
+              <span style={{ color: 'var(--text-muted)' }}>No attendance trend data yet.</span>
+            )}
           </div>
         </div>
 
-        {/* Department Distribution */}
         <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <PieIcon size={18} color="#10b981" />
-            <h3 style={{ fontSize: '1.1rem' }}>Cooperative Department Enrollment</h3>
+            <h3 style={{ fontSize: '1.1rem' }}>Department Enrollment</h3>
           </div>
           <div style={{ height: '260px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Doughnut data={adminDoughnutData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8' } } } }} />
+            {deptList.length > 0 ? (
+              <Doughnut data={adminDoughnutData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8' } } } }} />
+            ) : (
+              <span style={{ color: 'var(--text-muted)' }}>No student department records yet.</span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* In-Demand Skills Matrix */}
+      {/* In-Demand Skills from DB Jobs */}
       <div className="glass-panel" style={{ padding: '24px' }}>
         <h3 style={{ fontSize: '1.1rem', marginBottom: '16px' }}>
-          Cooperative Industry In-Demand Skills Matrix (AI Analyzed)
+          Job Market In-Demand Skills (Computed from Database Job Listings)
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-          {data?.in_demand_skills?.map((item, idx) => (
-            <div key={idx} style={{
-              background: 'rgba(255, 255, 255, 0.03)',
-              padding: '14px',
-              borderRadius: '12px',
-              border: '1px solid rgba(255, 255, 255, 0.06)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
-                <span style={{ fontWeight: 600 }}>{item.skill}</span>
-                <span style={{ color: '#38bdf8', fontWeight: 700 }}>{item.demand}% Demand</span>
+        {(data?.in_demand_skills?.length ?? 0) > 0 ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+            {data?.in_demand_skills?.map((item, idx) => (
+              <div key={idx} style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
+                  <span style={{ fontWeight: 600 }}>{item.skill}</span>
+                  <span style={{ color: '#38bdf8', fontWeight: 700 }}>{item.demand}% ({item.job_count || 1} jobs)</span>
+                </div>
+                <div style={{ height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', overflow: 'hidden' }}>
+                  <div style={{ width: `${item.demand}%`, height: '100%', background: 'linear-gradient(90deg, #6366f1, #06b6d4)' }} />
+                </div>
               </div>
-              <div style={{ height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', overflow: 'hidden' }}>
-                <div style={{
-                  width: `${item.demand}%`,
-                  height: '100%',
-                  background: 'linear-gradient(90deg, #6366f1, #06b6d4)'
-                }} />
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>No active job postings to aggregate skill demand from.</div>
+        )}
       </div>
     </div>
   );

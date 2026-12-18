@@ -25,7 +25,7 @@ import math
 from database import (
     init_db, get_db, User, Attendance, Course, Certificate, Job, JobApplication, InstitutionConfig,
     StudentAssessment, StudentRiskPrediction, MLModelMetadata, StudentIntervention, PredictionFeedback,
-    CourseEnrollment, CourseModuleProgress
+    CourseEnrollment, CourseModuleProgress, StudentSkill
 )
 from risk_engine import risk_engine
 from face_engine import face_engine
@@ -918,15 +918,26 @@ def get_my_profile(current_user: User = Depends(auth_get_current_user)):
 
 @app.get("/api/students")
 def get_students(current_user: User = Depends(auth_get_current_user), db: Session = Depends(get_db)):
-    students = db.query(User).filter(User.role == "student").all()
-    # Calculate attendance % for each
+    if current_user.role == "student":
+        students = [current_user]
+    else:
+        students = db.query(User).filter(User.role == "student").all()
     today = datetime.now().strftime("%Y-%m-%d")
+    total_sessions = db.query(Attendance.date).distinct().count()
     result = []
     for s in students:
-        att_count = db.query(Attendance).filter(Attendance.user_id == s.id).count()
+        att_count = db.query(Attendance).filter(
+            Attendance.user_id == s.id,
+            Attendance.status == "Present"
+        ).count()
         present_today = db.query(Attendance).filter(
             Attendance.user_id == s.id, Attendance.date == today
         ).first() is not None
+        verified_count = db.query(StudentSkill).filter(
+            StudentSkill.user_id == s.id,
+            StudentSkill.verified == True
+        ).count()
+        att_rate = round(min(100.0, (att_count / total_sessions) * 100.0), 1) if total_sessions > 0 else 0.0
         
         result.append({
             "id": s.id,
@@ -937,9 +948,10 @@ def get_students(current_user: User = Depends(auth_get_current_user), db: Sessio
             "department": s.department,
             "semester": s.semester,
             "skills": s.skills,
+            "verified_skills_count": verified_count,
             "avatar": s.avatar,
             "attendance_count": att_count,
-            "attendance_rate": min(100, int((att_count / 24) * 100)) if att_count > 0 else 78,
+            "attendance_rate": att_rate,
             "present_today": present_today
         })
     return result
@@ -1039,12 +1051,30 @@ def add_student(
     }
 
 @app.put("/api/students/{student_id}")
-def update_student(student_id: str, req: UpdateStudentRequest, db: Session = Depends(get_db)):
-    """Update student info in DB, students.csv, and face_engine cache"""
+def update_student(
+    student_id: str,
+    req: UpdateStudentRequest,
+    current_user: User = Depends(auth_get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Update student info in DB, students.csv, and face_engine cache with strict RBAC"""
     sid = str(student_id).strip()
     user = db.query(User).filter(User.student_id == sid).first()
     if not user:
-        return {"success": False, "message": f"Student ID {sid} not found"}
+        raise HTTPException(status_code=404, detail=f"Student ID {sid} not found")
+
+    verify_ownership_or_roles(
+        current_user,
+        target_student_id=user.student_id,
+        target_user_id=user.id,
+        elevated_roles=["trainer", "admin", "ncct_admin"]
+    )
+
+    if current_user.role == "student" and req.skills is not None and req.skills.strip() != (user.skills or "").strip():
+        raise HTTPException(
+            status_code=403,
+            detail="Students cannot self-modify verified skills. Complete courses or contact faculty verification."
+        )
 
     if req.name: user.name = req.name.strip().title()
     if req.roll: user.roll_number = req.roll.strip()
@@ -1052,7 +1082,8 @@ def update_student(student_id: str, req: UpdateStudentRequest, db: Session = Dep
     if req.dept: user.department = req.dept
     if req.sem: user.semester = req.sem
     if req.course: user.degree = req.course
-    if req.skills: user.skills = req.skills
+    if req.skills is not None and current_user.role != "student":
+        user.skills = req.skills
     if req.email: user.email = req.email
     db.commit()
     db.refresh(user)
@@ -1590,20 +1621,19 @@ training_manager = ModelTrainingManager()
 
 @app.post("/api/train")
 @app.post("/api/train-model")
-def trigger_training(req: dict = Body(default={})):
-    """Trigger asynchronous LBPH model retraining"""
-    requester_role = req.get("requester_role", "admin")
-    return training_manager.start_training(requester_role=requester_role)
+def trigger_training(current_user: User = Depends(require_role("admin", "ncct_admin", "trainer"))):
+    """Trigger asynchronous LBPH model retraining (Admin/Trainer only)"""
+    return training_manager.start_training(requester_role=current_user.role)
 
 @app.get("/api/train/status")
 @app.get("/api/train-status")
-def get_training_status():
+def get_training_status(current_user: User = Depends(auth_get_current_user)):
     """Poll asynchronous model retraining status and actual progress"""
     return training_manager.get_status()
 
 # 2. Face Recognition Attendance (Core Module)
 @app.post("/api/attendance/face-recognize")
-def recognize_face(req: FaceRecognizeRequest, db: Session = Depends(get_db)):
+def recognize_face(req: FaceRecognizeRequest, current_user: User = Depends(auth_get_current_user), db: Session = Depends(get_db)):
     res = face_engine.recognize_base64(req.image_base64, student_id_hint=req.student_id)
     if not res.get("success"):
         return res
@@ -1624,6 +1654,13 @@ def recognize_face(req: FaceRecognizeRequest, db: Session = Depends(get_db)):
             "student_id": student_id,
             "student_name": student_name
         }
+
+    # Prevent a logged-in student from marking biometric attendance on another student's behalf
+    if current_user.role == "student" and user.id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Biometric identity does not match your authenticated student account."
+        )
 
     today = datetime.now().strftime("%Y-%m-%d")
     time_now = datetime.now().strftime("%H:%M:%S")
@@ -1733,19 +1770,27 @@ def launch_opencv_camera():
 
 # 3. Dynamic QR Attendance
 @app.post("/api/attendance/qr/generate")
-def generate_qr():
+def generate_qr(current_user: User = Depends(require_role("trainer", "admin", "ncct_admin"))):
     return generate_dynamic_attendance_qr()
 
 @app.post("/api/attendance/qr/verify")
-def verify_qr(req: QRVerifyRequest, db: Session = Depends(get_db)):
-    # Pick target student
-    student_id = req.student_id or "5025088"
+def verify_qr(req: QRVerifyRequest, current_user: User = Depends(auth_get_current_user), db: Session = Depends(get_db)):
+    # Students can only mark attendance for their own authenticated identity
+    if current_user.role == "student":
+        student_id = current_user.student_id or str(current_user.id)
+    else:
+        student_id = (req.student_id or "").strip()
+        if not student_id:
+            return {"success": False, "error": "Student ID is required.", "code": "MISSING_STUDENT_ID"}
+
     verify_res = verify_attendance_qr(req.qr_text, student_id)
     
     if not verify_res.get("valid"):
         return {"success": False, "error": verify_res.get("error"), "code": "INVALID_OR_EXPIRED_QR"}
 
-    user = db.query(User).filter(User.student_id == student_id).first()
+    user = db.query(User).filter(
+        (User.student_id == student_id) | (User.id == (int(student_id) if student_id.isdigit() else -1))
+    ).first()
 
     if not user:
         import logging
@@ -1913,16 +1958,27 @@ def sync_offline_records(req: OfflineSyncRequest, current_user: Optional[User] =
 
 # Attendance Logs
 @app.get("/api/attendance/logs")
-def get_attendance_logs(student_id: Optional[str] = None, db: Session = Depends(get_db)):
+def get_attendance_logs(
+    student_id: Optional[str] = None,
+    current_user: User = Depends(auth_get_current_user),
+    db: Session = Depends(get_db)
+):
     query = db.query(Attendance).order_by(Attendance.id.desc())
-    if student_id:
+    if current_user.role == "student":
+        query = query.filter(Attendance.user_id == current_user.id)
+    elif student_id:
         query = query.filter(Attendance.student_id == student_id)
-    logs = query.limit(100).all()
+    logs = query.limit(200).all()
     return logs
 
 @app.put("/api/attendance/{att_id}")
-def update_attendance(att_id: int, req: UpdateAttendanceRequest, db: Session = Depends(get_db)):
-    """Admin manual override / status correction for a student attendance record"""
+def update_attendance(
+    att_id: int,
+    req: UpdateAttendanceRequest,
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
+    """Admin/Trainer manual override / status correction for a student attendance record"""
     att = db.query(Attendance).filter(Attendance.id == att_id).first()
     if not att:
         raise HTTPException(status_code=404, detail="Attendance record not found")
@@ -1939,8 +1995,12 @@ def update_attendance(att_id: int, req: UpdateAttendanceRequest, db: Session = D
     return {"success": True, "message": f"Attendance record #{att_id} updated successfully", "record": att}
 
 @app.post("/api/attendance/manual")
-def mark_manual_attendance(req: ManualAttendanceRequest, db: Session = Depends(get_db)):
-    """Admin manual mark attendance entry for students encountering camera/proxy issues"""
+def mark_manual_attendance(
+    req: ManualAttendanceRequest,
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
+    """Admin/Trainer manual mark attendance entry for students encountering camera/proxy issues"""
     user = db.query(User).filter(User.student_id == req.student_id.strip()).first()
     if not user:
         user = db.query(User).filter(User.name.ilike(f"%{req.student_id.strip()}%")).first()
@@ -1980,7 +2040,11 @@ def mark_manual_attendance(req: ManualAttendanceRequest, db: Session = Depends(g
     return {"success": True, "message": f"Manual attendance recorded for {user.name}!", "record": new_att}
 
 @app.delete("/api/attendance/{att_id}")
-def delete_attendance(att_id: int, db: Session = Depends(get_db)):
+def delete_attendance(
+    att_id: int,
+    current_user: User = Depends(require_role("admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
     """Admin delete incorrect or test attendance record"""
     att = db.query(Attendance).filter(Attendance.id == att_id).first()
     if not att:
@@ -1990,7 +2054,10 @@ def delete_attendance(att_id: int, db: Session = Depends(get_db)):
     return {"success": True, "message": f"Attendance record #{att_id} deleted."}
 
 @app.post("/api/attendance/clear")
-def clear_attendance_logs(db: Session = Depends(get_db)):
+def clear_attendance_logs(
+    current_user: User = Depends(require_role("admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
     """Clear attendance history from database and reset attendance.csv"""
     db.query(Attendance).delete()
     db.commit()
@@ -2246,6 +2313,145 @@ def get_course_progress(
         ]
     }
 
+def _derive_skills_for_course(course: Course) -> List[str]:
+    """Derive canonical skills associated with a completed course."""
+    title_l = (course.title or "").lower()
+    cat_l = (course.category or "").lower()
+    if "vision" in title_l or "biometric" in title_l or "opencv" in title_l:
+        return ["OpenCV", "Computer Vision", "LBPH Biometrics"]
+    if "cooperative" in title_l or "governance" in cat_l:
+        return ["Cooperative Governance", "MSCS Compliance"]
+    if "supply chain" in title_l or "iot" in title_l or "agri" in title_l:
+        return ["Agri-IoT", "Supply Chain Telemetry", "MQTT"]
+    if "cyber" in title_l or "security" in title_l:
+        return ["Cybersecurity", "Cryptography", "OWASP"]
+    if "database" in title_l or "dbms" in title_l or "sql" in title_l:
+        return ["PostgreSQL", "SQLAlchemy", "ACID Transactions"]
+    if "backend" in title_l or "fastapi" in title_l:
+        return ["FastAPI", "REST APIs", "Python"]
+    return [course.category or "Cooperative Skills"]
+
+def _award_verified_course_skills(user: User, course: Optional[Course], db: Session) -> List[str]:
+    """Persist verified skills with course completion evidence; prevents duplicates and student tampering."""
+    if not user or not course:
+        return []
+    new_skills = _derive_skills_for_course(course)
+    awarded = []
+    current_tokens = [s.strip() for s in (user.skills or "").split(",") if s.strip()]
+    current_lower = {s.lower() for s in current_tokens}
+
+    for skill_name in new_skills:
+        existing_skill = db.query(StudentSkill).filter(
+            StudentSkill.user_id == user.id,
+            StudentSkill.skill_name.ilike(skill_name)
+        ).first()
+        if not existing_skill:
+            db.add(StudentSkill(
+                user_id=user.id,
+                skill_name=skill_name,
+                level="Verified Proficient",
+                source="Course Completion",
+                evidence_ref=f"Course #{course.id}: {course.title}",
+                verified=True,
+                verified_by="LMS Completion Engine"
+            ))
+            awarded.append(skill_name)
+        if skill_name.lower() not in current_lower:
+            current_tokens.append(skill_name)
+            current_lower.add(skill_name.lower())
+
+    user.skills = ", ".join(current_tokens)
+    return awarded
+
+class VerifySkillRequest(BaseModel):
+    skill_name: str
+    level: Optional[str] = "Verified Proficient"
+    evidence_ref: Optional[str] = "Faculty Evaluation"
+
+@app.get("/api/students/{student_id}/skills")
+def get_student_verified_skills(
+    student_id: str,
+    current_user: User = Depends(auth_get_current_user),
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(
+        (User.student_id == student_id) | (User.id == (int(student_id) if student_id.isdigit() else -1))
+    ).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    verify_ownership_or_roles(
+        current_user,
+        target_student_id=user.student_id,
+        target_user_id=user.id,
+        elevated_roles=["trainer", "admin", "ncct_admin", "employer"]
+    )
+    records = db.query(StudentSkill).filter(StudentSkill.user_id == user.id).order_by(StudentSkill.created_at.desc()).all()
+    return {
+        "student_id": user.student_id or str(user.id),
+        "student_name": user.name,
+        "skills_summary": user.skills or "",
+        "verified_skills": [
+            {
+                "id": r.id,
+                "skill_name": r.skill_name,
+                "level": r.level,
+                "source": r.source,
+                "evidence_ref": r.evidence_ref,
+                "verified": r.verified,
+                "verified_by": r.verified_by,
+                "created_at": r.created_at.isoformat() if r.created_at else None
+            }
+            for r in records
+        ]
+    }
+
+@app.post("/api/students/{student_id}/skills/verify")
+def verify_student_skill(
+    student_id: str,
+    req: VerifySkillRequest,
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
+    """Faculty/Admin awards or verifies a student skill with documented evidence."""
+    user = db.query(User).filter(
+        (User.student_id == student_id) | (User.id == (int(student_id) if student_id.isdigit() else -1))
+    ).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    s_name = req.skill_name.strip()
+    if not s_name:
+        raise HTTPException(status_code=400, detail="Skill name cannot be empty")
+
+    existing = db.query(StudentSkill).filter(
+        StudentSkill.user_id == user.id,
+        StudentSkill.skill_name.ilike(s_name)
+    ).first()
+    if existing:
+        existing.level = req.level or existing.level
+        existing.evidence_ref = req.evidence_ref or existing.evidence_ref
+        existing.verified = True
+        existing.verified_by = current_user.name
+    else:
+        db.add(StudentSkill(
+            user_id=user.id,
+            skill_name=s_name,
+            level=req.level or "Verified Proficient",
+            source="Faculty Verified",
+            evidence_ref=req.evidence_ref or "Faculty Evaluation",
+            verified=True,
+            verified_by=current_user.name
+        ))
+
+    tokens = [s.strip() for s in (user.skills or "").split(",") if s.strip()]
+    if not any(s.lower() == s_name.lower() for s in tokens):
+        tokens.append(s_name)
+        user.skills = ", ".join(tokens)
+
+    db.commit()
+    return {"success": True, "message": f"Verified skill '{s_name}' recorded for {user.name}."}
+
 @app.put("/api/courses/{course_id}/modules/{module_id}/progress")
 def update_module_progress(
     course_id: int,
@@ -2299,9 +2505,11 @@ def update_module_progress(
     enrollment.progress_percentage = round((completed_count / total_count) * 100.0, 1)
     enrollment.last_accessed_at = datetime.utcnow()
 
+    awarded_skills = []
     if enrollment.progress_percentage >= 100.0:
         enrollment.enrollment_status = "Completed"
         enrollment.completed_at = datetime.utcnow()
+        awarded_skills = _award_verified_course_skills(current_user, enrollment.course, db)
     elif enrollment.progress_percentage > 0:
         enrollment.enrollment_status = "In Progress"
     else:
@@ -2317,6 +2525,7 @@ def update_module_progress(
         "progress_percentage": enrollment.progress_percentage,
         "completed_modules": enrollment.completed_modules,
         "total_modules": enrollment.total_modules,
+        "awarded_skills": awarded_skills,
         "module": {
             "module_id": mod.module_id,
             "title": mod.module_title,
@@ -2344,7 +2553,7 @@ def get_my_learning_progress(
 
     certs_count = db.query(Certificate).filter(
         Certificate.user_id == current_user.id,
-        Certificate.status == "Valid"
+        Certificate.status.in_(["Valid", "Verified"])
     ).count()
 
     return {
@@ -2387,6 +2596,7 @@ def complete_course(
     enrollment.progress_percentage = 100.0
     enrollment.completed_at = datetime.utcnow()
     enrollment.last_accessed_at = datetime.utcnow()
+    awarded_skills = _award_verified_course_skills(current_user, enrollment.course, db)
 
     db.commit()
     db.refresh(enrollment)
@@ -2397,16 +2607,15 @@ def complete_course(
         "enrollment_id": enrollment.id,
         "status": enrollment.enrollment_status,
         "progress_percentage": 100.0,
+        "awarded_skills": awarded_skills,
         "completed_at": enrollment.completed_at.isoformat()
     }
 
 # 6. Gated Digital Certificate Verification & Revocation
 @app.get("/api/certificates")
-def get_certificates(student_name: Optional[str] = None, current_user: Optional[User] = Depends(get_optional_current_user), db: Session = Depends(get_db)):
+def get_certificates(student_name: Optional[str] = None, current_user: User = Depends(auth_get_current_user), db: Session = Depends(get_db)):
     query = db.query(Certificate)
-    
-    # If a student requests certificates, scope to their own records unless an admin searches
-    if current_user and current_user.role == "student":
+    if current_user.role == "student":
         query = query.filter(Certificate.user_id == current_user.id)
     elif student_name and student_name.strip():
         from sqlalchemy import or_
@@ -2423,37 +2632,40 @@ def generate_cert(student_name: str = Body(..., embed=True), course_title: str =
     s_name = student_name.strip()
     c_title = course_title.strip()
 
-    # Find matching course
-    course = db.query(Course).filter(Course.title.ilike(c_title)).first()
-
-    # CRITICAL INTEGRITY REQUIREMENT: Student MUST be enrolled and reach 100% completion
-    # Trainers and admins can generate for demonstration/testing, but students must earn it
+    # Resolve target user securely: students only generate for themselves; staff must specify a registered student
     if current_user.role == "student":
-        if not course:
-            raise HTTPException(status_code=404, detail=f"Course '{c_title}' does not exist in curriculum")
-        
-        enrollment = db.query(CourseEnrollment).filter(
-            CourseEnrollment.student_id == current_user.id,
-            CourseEnrollment.course_id == course.id
+        target_user = current_user
+    else:
+        target_user = db.query(User).filter(
+            (User.name.ilike(s_name)) | (User.student_id == s_name)
         ).first()
+        if not target_user:
+            raise HTTPException(status_code=404, detail=f"Student '{s_name}' not found in ERP")
 
-        if not enrollment:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Cannot issue certificate: You must be enrolled in '{course.title}' first."
-            )
+    course = db.query(Course).filter(Course.title.ilike(c_title)).first()
+    if not course:
+        raise HTTPException(status_code=404, detail=f"Course '{c_title}' does not exist in curriculum")
 
-        if enrollment.progress_percentage < 100.0 or enrollment.enrollment_status != "Completed":
-            raise HTTPException(
-                status_code=400,
-                detail=f"Cannot issue certificate: You have only completed {enrollment.progress_percentage}% of '{course.title}'. Complete all modules first."
-            )
+    enrollment = db.query(CourseEnrollment).filter(
+        CourseEnrollment.student_id == target_user.id,
+        CourseEnrollment.course_id == course.id
+    ).first()
+    if not enrollment:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot issue certificate: {target_user.name} must be enrolled in '{course.title}' first."
+        )
+    if enrollment.progress_percentage < 100.0 or enrollment.enrollment_status != "Completed":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot issue certificate: Only {enrollment.progress_percentage}% of '{course.title}' completed. Complete all modules first."
+        )
 
-    # Check for existing valid certificate for this user and course to prevent duplicates
+    # Prevent duplicate valid/verified certificates for same user and course
     existing = db.query(Certificate).filter(
-        Certificate.user_id == current_user.id,
-        Certificate.course_title.ilike(c_title),
-        Certificate.status == "Valid"
+        Certificate.user_id == target_user.id,
+        Certificate.status.in_(["Valid", "Verified"]),
+        (Certificate.course_id == course.id) | (Certificate.course_title.ilike(course.title))
     ).first()
 
     if existing:
@@ -2469,57 +2681,76 @@ def generate_cert(student_name: str = Body(..., embed=True), course_title: str =
 
     cert_id = f"CS-{int(datetime.now().timestamp())}-{random.randint(100, 999)}"
     issue_date = datetime.now().strftime("%B %d, %Y")
-    
-    # Generate authentic PDF file
-    pdf_path = generate_pdf_certificate(
-        student_name=current_user.name,
-        course_title=course.title if course else c_title,
-        cert_id=cert_id,
-        grade="A+",
-        issue_date=issue_date
-    )
 
-    cert = Certificate(
-        certificate_no=cert_id,
-        user_id=current_user.id,
-        course_id=course.id if course else None,
-        student_name=current_user.name,
-        course_title=course.title if course else c_title,
-        issue_date=issue_date,
-        grade="A+",
-        status="Valid"
-    )
-    db.add(cert)
-    db.commit()
-    db.refresh(cert)
+    try:
+        generate_pdf_certificate(
+            student_name=target_user.name,
+            course_title=course.title,
+            cert_id=cert_id,
+            grade="A+",
+            issue_date=issue_date
+        )
+
+        cert = Certificate(
+            certificate_no=cert_id,
+            user_id=target_user.id,
+            course_id=course.id,
+            student_name=target_user.name,
+            course_title=course.title,
+            issue_date=issue_date,
+            grade="A+",
+            status="Valid"
+        )
+        db.add(cert)
+        db.commit()
+        db.refresh(cert)
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Certificate generation failed: {exc}")
 
     return {
         "success": True,
         "certificate_id": cert_id,
-        "student_name": current_user.name,
+        "student_name": cert.student_name,
         "course_title": cert.course_title,
         "download_url": f"/api/certificates/download/{cert_id}",
         "verify_url": f"/api/certificates/verify/{cert_id}"
     }
 
 @app.get("/api/certificates/download/{cert_id}")
-def download_cert(cert_id: str, current_user: User = Depends(get_optional_current_user)):
-    pdf_path = os.path.join(CERTIFICATES_DIR, f"certificate_{cert_id}.pdf")
+def download_cert(cert_id: str, current_user: User = Depends(auth_get_current_user), db: Session = Depends(get_db)):
+    cert_row = db.query(Certificate).filter(Certificate.certificate_no == cert_id).first()
+    if not cert_row:
+        raise HTTPException(status_code=404, detail="Certificate not found")
+
+    if cert_row.status == "Revoked":
+        raise HTTPException(status_code=400, detail="Cannot download a revoked certificate")
+
+    verify_ownership_or_roles(
+        current_user,
+        target_student_id=None,
+        target_user_id=cert_row.user_id,
+        elevated_roles=["trainer", "admin", "ncct_admin"]
+    )
+
+    safe_cert_id = os.path.basename(cert_row.certificate_no)
+    pdf_path = os.path.join(CERTIFICATES_DIR, f"certificate_{safe_cert_id}.pdf")
     if not os.path.exists(pdf_path):
-        from database import SessionLocal
-        _db = SessionLocal()
-        try:
-            _cert_row = _db.query(Certificate).filter(Certificate.certificate_no == cert_id).first()
-            _s_name = _cert_row.student_name if _cert_row else "Student"
-            _c_title = _cert_row.course_title if _cert_row else "Cooperative Skills Certification"
-            pdf_path = generate_pdf_certificate(
-                student_name=_s_name,
-                course_title=_c_title,
-                cert_id=cert_id
-            )
-        finally:
-            _db.close()
-    return FileResponse(pdf_path, media_type="application/pdf", filename=f"CoopSync_Certificate_{cert_id}.pdf")
+        # Regenerate missing PDF strictly from original DB record (never hardcoded)
+        owner = db.query(User).filter(User.id == cert_row.user_id).first()
+        course_rec = db.query(Course).filter(Course.id == cert_row.course_id).first() if cert_row.course_id else None
+        resolved_student = cert_row.student_name or (owner.name if owner else None)
+        resolved_course = cert_row.course_title or (course_rec.title if course_rec else None)
+        if not resolved_student or not resolved_course:
+            raise HTTPException(status_code=500, detail="Incomplete certificate metadata in database")
+        pdf_path = generate_pdf_certificate(
+            student_name=resolved_student,
+            course_title=resolved_course,
+            cert_id=safe_cert_id,
+            grade=cert_row.grade or "A+",
+            issue_date=cert_row.issue_date
+        )
+    return FileResponse(pdf_path, media_type="application/pdf", filename=f"CoopSync_Certificate_{safe_cert_id}.pdf")
 
 @app.get("/api/certificates/verify/{cert_id}")
 def verify_cert(cert_id: str, db: Session = Depends(get_db)):
@@ -2579,19 +2810,45 @@ def revoke_certificate(
         "revoked_at": cert.revoked_at.isoformat()
     }
 
-# 7. Employment Portal
+# 7. Employment & Placement Portal
+class JobCreateUpdateRequest(BaseModel):
+    title: str
+    company: str
+    location: Optional[str] = "New Delhi (Hybrid)"
+    type: Optional[str] = "Full-time"
+    salary: Optional[str] = "Negotiable"
+    required_skills: str
+    description: Optional[str] = ""
+    openings: Optional[int] = 1
+    deadline: Optional[str] = "2027-12-31"
+    status: Optional[str] = "Open"
+    min_attendance_pct: Optional[float] = 0.0
+    logo: Optional[str] = "https://images.unsplash.com/photo-1549923746-c502d488b3ea?w=100"
+
+class ApplicationStatusUpdateRequest(BaseModel):
+    status: str
+    note: Optional[str] = None
+
+def _is_deadline_expired(deadline_str: Optional[str]) -> bool:
+    if not deadline_str:
+        return False
+    try:
+        dl = datetime.strptime(deadline_str.strip()[:10], "%Y-%m-%d").date()
+        return dl < datetime.utcnow().date()
+    except ValueError:
+        return False
+
 @app.get("/api/jobs")
 def get_jobs(current_user: User = Depends(auth_get_current_user), db: Session = Depends(get_db)):
-    user_id = current_user.id
-    user = db.query(User).filter(User.id == user_id).first()
-    skills = user.skills if user else "Python, OpenCV"
-    jobs = db.query(Job).all()
+    skills = current_user.skills or ""
+    jobs = db.query(Job).order_by(Job.id.desc()).all()
     
     result = []
     for j in jobs:
         score = calculate_skill_match(skills, j.required_skills)
         result.append({
             "id": j.id,
+            "employer_id": j.employer_id,
             "title": j.title,
             "company": j.company,
             "location": j.location,
@@ -2601,127 +2858,578 @@ def get_jobs(current_user: User = Depends(auth_get_current_user), db: Session = 
             "description": j.description,
             "openings": j.openings,
             "deadline": j.deadline,
+            "status": j.status or "Open",
+            "is_demo": bool(j.is_demo),
+            "min_attendance_pct": float(j.min_attendance_pct or 0.0),
             "logo": j.logo,
             "skill_match_score": score
         })
-    # Sort by highest match
     result.sort(key=lambda x: x["skill_match_score"], reverse=True)
     return result
 
+@app.post("/api/jobs")
+def create_job(
+    req: JobCreateUpdateRequest,
+    current_user: User = Depends(require_role("employer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
+    if not req.title.strip() or not req.company.strip():
+        raise HTTPException(status_code=400, detail="Job title and company are required")
+    if (req.openings or 0) < 1:
+        raise HTTPException(status_code=400, detail="Openings must be at least 1")
+
+    job = Job(
+        employer_id=current_user.id,
+        title=req.title.strip(),
+        company=req.company.strip(),
+        location=(req.location or "Remote").strip(),
+        type=(req.type or "Full-time").strip(),
+        salary=(req.salary or "Negotiable").strip(),
+        required_skills=req.required_skills.strip(),
+        description=(req.description or "").strip(),
+        openings=int(req.openings or 1),
+        deadline=(req.deadline or "2027-12-31").strip(),
+        status=(req.status or "Open").strip(),
+        is_demo=False,
+        min_attendance_pct=float(req.min_attendance_pct or 0.0),
+        logo=req.logo or "https://images.unsplash.com/photo-1549923746-c502d488b3ea?w=100"
+    )
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return {"success": True, "message": f"Job '{job.title}' created.", "job": {"id": job.id, "title": job.title, "status": job.status, "is_demo": bool(job.is_demo)}}
+
+@app.put("/api/jobs/{job_id}")
+def update_job(
+    job_id: int,
+    req: JobCreateUpdateRequest,
+    current_user: User = Depends(require_role("employer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if current_user.role == "employer" and job.employer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Employers can only modify their own job listings")
+
+    job.title = req.title.strip()
+    job.company = req.company.strip()
+    if req.location: job.location = req.location.strip()
+    if req.type: job.type = req.type.strip()
+    if req.salary: job.salary = req.salary.strip()
+    job.required_skills = req.required_skills.strip()
+    if req.description is not None: job.description = req.description.strip()
+    if req.openings is not None and req.openings >= 1: job.openings = int(req.openings)
+    if req.deadline: job.deadline = req.deadline.strip()
+    if req.status in ("Open", "Closed"): job.status = req.status
+    if req.min_attendance_pct is not None: job.min_attendance_pct = float(req.min_attendance_pct)
+    db.commit()
+    db.refresh(job)
+    return {"success": True, "message": f"Job #{job.id} updated.", "job_id": job.id, "status": job.status}
+
+@app.delete("/api/jobs/{job_id}")
+def delete_job(
+    job_id: int,
+    current_user: User = Depends(require_role("employer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if current_user.role == "employer" and job.employer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Employers can only delete their own job listings")
+    db.delete(job)
+    db.commit()
+    return {"success": True, "message": f"Job #{job_id} removed."}
+
 @app.post("/api/jobs/apply")
 def apply_job(req: JobApplyRequest, current_user: User = Depends(auth_get_current_user), db: Session = Depends(get_db)):
-    req.user_id = current_user.id
     job = db.query(Job).filter(Job.id == req.job_id).first()
-    user = db.query(User).filter(User.id == req.user_id).first()
-    
-    if not job or not user:
-        raise HTTPException(status_code=404, detail="Job or user not found")
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
 
-    score = calculate_skill_match(user.skills, job.required_skills)
-    app_record = JobApplication(
-        job_id=job.id,
-        user_id=user.id,
-        applicant_name=user.name,
-        match_score=score,
-        resume_note=req.note or "Application submitted via CoopSync ERP Portal",
-        status="Shortlisted"
-    )
-    db.add(app_record)
+    if (job.status or "Open") != "Open":
+        raise HTTPException(status_code=400, detail="This job listing is closed and no longer accepting applications.")
+
+    if _is_deadline_expired(job.deadline):
+        raise HTTPException(status_code=400, detail=f"Application deadline ({job.deadline}) has passed.")
+
+    # Check attendance eligibility requirement if configured on job
+    min_att = float(job.min_attendance_pct or 0.0)
+    if min_att > 0.0 and current_user.role == "student":
+        total_sessions = db.query(Attendance.date).distinct().count()
+        att_count = db.query(Attendance).filter(
+            Attendance.user_id == current_user.id,
+            Attendance.status == "Present"
+        ).count()
+        att_pct = (att_count / total_sessions * 100.0) if total_sessions > 0 else 0.0
+        if att_pct < min_att:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Eligibility not met: Requires >= {min_att}% attendance (current: {round(att_pct, 1)}%)."
+            )
+
+    existing = db.query(JobApplication).filter(
+        JobApplication.job_id == job.id,
+        JobApplication.user_id == current_user.id
+    ).first()
+    if existing and existing.status != "Withdrawn":
+        raise HTTPException(status_code=409, detail=f"You have already applied to this job (status: {existing.status}).")
+
+    score = calculate_skill_match(current_user.skills, job.required_skills)
+    now_iso = datetime.utcnow().isoformat()
+    history_entry = {"status": "Applied", "timestamp": now_iso, "updated_by": current_user.name}
+
+    if existing and existing.status == "Withdrawn":
+        history = json.loads(existing.status_history_json or "[]")
+        history.append({"status": "Applied", "timestamp": now_iso, "updated_by": current_user.name, "note": "Re-applied"})
+        existing.status = "Applied"
+        existing.match_score = score
+        existing.resume_note = req.note or existing.resume_note
+        existing.status_history_json = json.dumps(history)
+        existing.applied_at = datetime.utcnow()
+        app_record = existing
+    else:
+        app_record = JobApplication(
+            job_id=job.id,
+            user_id=current_user.id,
+            applicant_name=current_user.name,
+            match_score=score,
+            resume_note=req.note or "Application submitted via CoopSync ERP Portal",
+            status="Applied",
+            status_history_json=json.dumps([history_entry]),
+            applied_at=datetime.utcnow()
+        )
+        db.add(app_record)
+
     db.commit()
+    db.refresh(app_record)
     return {
         "success": True,
-        "message": f"Successfully applied to {job.title} at {job.company}! Your AI match score is {score}%.",
-        "status": "Shortlisted"
+        "application_id": app_record.id,
+        "message": f"Successfully applied to {job.title} at {job.company}! Skill match: {score}%.",
+        "status": app_record.status,
+        "match_score": score
     }
 
-# 8. Analytics Dashboard (Realtime Database Driven)
+@app.get("/api/jobs/applications")
+def get_job_applications(
+    job_id: Optional[int] = None,
+    current_user: User = Depends(auth_get_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(JobApplication)
+    if current_user.role == "student":
+        query = query.filter(JobApplication.user_id == current_user.id)
+    elif current_user.role == "employer":
+        employer_job_ids = [j.id for j in db.query(Job.id).filter(Job.employer_id == current_user.id).all()]
+        if not employer_job_ids:
+            return []
+        query = query.filter(JobApplication.job_id.in_(employer_job_ids))
+
+    if job_id is not None:
+        query = query.filter(JobApplication.job_id == job_id)
+
+    apps = query.order_by(JobApplication.applied_at.desc()).all()
+    results = []
+    for a in apps:
+        j = a.job
+        results.append({
+            "id": a.id,
+            "job_id": a.job_id,
+            "job_title": j.title if j else "Removed Listing",
+            "company": j.company if j else "",
+            "user_id": a.user_id,
+            "applicant_name": a.applicant_name,
+            "match_score": a.match_score,
+            "resume_note": a.resume_note,
+            "status": a.status,
+            "status_history": json.loads(a.status_history_json or "[]"),
+            "applied_at": a.applied_at.isoformat() if a.applied_at else None,
+            "updated_at": a.updated_at.isoformat() if a.updated_at else None
+        })
+    return results
+
+@app.put("/api/jobs/applications/{app_id}/status")
+def update_application_status(
+    app_id: int,
+    req: ApplicationStatusUpdateRequest,
+    current_user: User = Depends(auth_get_current_user),
+    db: Session = Depends(get_db)
+):
+    app_rec = db.query(JobApplication).filter(JobApplication.id == app_id).first()
+    if not app_rec:
+        raise HTTPException(status_code=404, detail="Job application not found")
+
+    new_status = req.status.strip()
+    valid_statuses = {"Applied", "Shortlisted", "Interviewed", "Hired", "Rejected", "Withdrawn"}
+    if new_status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Allowed: {sorted(list(valid_statuses))}")
+
+    if current_user.role == "student":
+        if app_rec.user_id != current_user.id:
+            raise HTTPException(status_code=403, detail="Cannot modify another student's application")
+        if new_status != "Withdrawn":
+            raise HTTPException(status_code=403, detail="Students may only withdraw their own application")
+    elif current_user.role == "employer":
+        if not app_rec.job or app_rec.job.employer_id != current_user.id:
+            raise HTTPException(status_code=403, detail="Employers may only review applications for their own job listings")
+    elif current_user.role not in ("admin", "ncct_admin"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions to update application status")
+
+    history = json.loads(app_rec.status_history_json or "[]")
+    history.append({
+        "status": new_status,
+        "timestamp": datetime.utcnow().isoformat(),
+        "updated_by": current_user.name,
+        "note": req.note or ""
+    })
+    app_rec.status = new_status
+    app_rec.status_history_json = json.dumps(history)
+    app_rec.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(app_rec)
+
+    return {
+        "success": True,
+        "application_id": app_rec.id,
+        "status": app_rec.status,
+        "status_history": history
+    }
+
+# 8. Analytics Dashboard (100% Real Database Aggregation)
 @app.get("/api/analytics")
-def get_analytics(db: Session = Depends(get_db)):
+def get_analytics(
+    days: int = 5,
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
     from datetime import timedelta
     from sqlalchemy import func
 
+    days = max(1, min(30, days))
     total_students = db.query(User).filter(User.role == "student").count()
-    today = datetime.now().strftime("%Y-%m-%d")
-    present_today = db.query(Attendance.student_id).filter(Attendance.date == today).distinct().count()
+    total_faculty = db.query(User).filter(User.role == "trainer").count()
     total_courses = db.query(Course).count()
     total_jobs = db.query(Job).count()
 
-    # Real-time attendance rate calculation
-    att_rate = round((present_today / total_students * 100), 1) if total_students > 0 else 0.0
+    # Active students = distinct students with at least one attendance, enrollment, or assessment
+    att_student_ids = {r[0] for r in db.query(Attendance.user_id).distinct().all()}
+    enr_student_ids = {r[0] for r in db.query(CourseEnrollment.student_id).distinct().all()}
+    ass_student_ids = {r[0] for r in db.query(StudentAssessment.user_id).distinct().all()}
+    student_id_set = {r[0] for r in db.query(User.id).filter(User.role == "student").all()}
+    active_students = len(student_id_set & (att_student_ids | enr_student_ids | ass_student_ids))
 
-    # Real-time 5-day daily attendance consistency trend
+    today = datetime.now().strftime("%Y-%m-%d")
+    present_today = (
+        db.query(Attendance.user_id)
+        .filter(Attendance.date == today, Attendance.status == "Present", Attendance.user_id.in_(student_id_set) if student_id_set else False)
+        .distinct()
+        .count()
+    ) if student_id_set else 0
+
+    total_sessions = db.query(Attendance.date).distinct().count()
+    if total_students > 0 and total_sessions > 0:
+        total_present_logs = (
+            db.query(Attendance.id)
+            .filter(Attendance.status == "Present", Attendance.user_id.in_(student_id_set))
+            .count()
+        )
+        attendance_percentage = round(min(100.0, (total_present_logs / (total_students * total_sessions)) * 100.0), 1)
+    else:
+        attendance_percentage = 0.0
+    today_att_rate = round((present_today / total_students) * 100.0, 1) if total_students > 0 else 0.0
+
+    # Course enrollments & completion rate
+    course_enrollments = db.query(CourseEnrollment).count()
+    completed_enrollments = db.query(CourseEnrollment).filter(CourseEnrollment.enrollment_status == "Completed").count()
+    course_completion_rate = round((completed_enrollments / course_enrollments) * 100.0, 1) if course_enrollments > 0 else 0.0
+
+    # Average assessment score (normalized to %)
+    avg_ass_raw = db.query(func.avg((StudentAssessment.score / func.nullif(StudentAssessment.max_score, 0)) * 100.0)).scalar()
+    avg_assessment_score = round(float(avg_ass_raw), 1) if avg_ass_raw is not None else 0.0
+
+    # At-risk students
+    at_risk_students = db.query(StudentRiskPrediction).filter(
+        StudentRiskPrediction.risk_level == "High Risk"
+    ).count()
+
+    # Placement metrics
+    placement_applications = db.query(JobApplication).filter(JobApplication.status != "Withdrawn").count()
+    successful_placements = db.query(JobApplication).filter(JobApplication.status == "Hired").count()
+    shortlisted_or_hired = db.query(JobApplication).filter(JobApplication.status.in_(["Shortlisted", "Interviewed", "Hired"])).count()
+    placement_rate = round((shortlisted_or_hired / placement_applications) * 100.0, 1) if placement_applications > 0 else 0.0
+
+    # Certificates issued (Valid / Verified)
+    certificates_issued = db.query(Certificate).filter(Certificate.status.in_(["Valid", "Verified"])).count()
+
+    # Anti-spoof verified count (exact DB count, no fake floor)
+    liveness_verified_count = db.query(Attendance).filter(Attendance.liveness_verified == True).count()
+
+    # Institutional performance index (average of available KPI components)
+    perf_parts = [p for p in [attendance_percentage, avg_assessment_score, course_completion_rate] if p > 0]
+    institutional_performance = round(sum(perf_parts) / len(perf_parts), 1) if perf_parts else 0.0
+
+    # Daily attendance consistency trend
     now = datetime.now()
     daily_trend = []
-    for i in range(4, -1, -1):
+    for i in range(days - 1, -1, -1):
         day_date = now - timedelta(days=i)
         day_str = day_date.strftime("%Y-%m-%d")
         day_name = day_date.strftime("%a")
-        # Count distinct students present on day_str
-        day_present = db.query(Attendance.student_id).filter(Attendance.date == day_str).distinct().count()
+        day_present = db.query(Attendance.user_id).filter(Attendance.date == day_str, Attendance.status == "Present").distinct().count()
         absent_count = max(0, total_students - day_present)
         daily_trend.append({
             "day": f"{day_name} ({day_date.strftime('%d/%m')})",
+            "date": day_str,
             "present": day_present,
             "absent": absent_count
         })
 
-    # Real-time department distribution from registered students
+    # Real department distribution from registered students (empty list when 0 students)
     dept_rows = db.query(User.department, func.count(User.id)).filter(User.role == "student").group_by(User.department).all()
     palette = ["#6366f1", "#10b981", "#f59e0b", "#ec4899", "#06b6d4", "#8b5cf6"]
-    department_distribution = []
-    for idx, (dept_name, cnt) in enumerate(dept_rows):
-        department_distribution.append({
+    department_distribution = [
+        {
             "department": dept_name or "General",
             "students": cnt,
             "color": palette[idx % len(palette)]
-        })
+        }
+        for idx, (dept_name, cnt) in enumerate(dept_rows)
+    ]
 
-    if not department_distribution:
-        department_distribution = [
-            {"department": "Computer Science & Engineering", "students": 2, "color": "#6366f1"}
-        ]
-
-    # Real-time anti-spoof count
-    liveness_verified_count = db.query(Attendance).filter(Attendance.liveness_verified == True).count()
+    # In-demand skills computed dynamically from Job.required_skills
+    skill_counts: dict = {}
+    all_jobs = db.query(Job).all()
+    for j in all_jobs:
+        for sk in [s.strip() for s in (j.required_skills or "").split(",") if s.strip()]:
+            skill_counts[sk] = skill_counts.get(sk, 0) + 1
+    max_sk = max(skill_counts.values()) if skill_counts else 1
+    in_demand_skills = [
+        {"skill": sk, "demand": round((cnt / max_sk) * 100), "job_count": cnt}
+        for sk, cnt in sorted(skill_counts.items(), key=lambda item: item[1], reverse=True)[:6]
+    ]
 
     return {
         "metrics": {
             "total_students": total_students,
+            "active_students": active_students,
+            "total_faculty": total_faculty,
+            "total_courses": total_courses,
+            "total_jobs": total_jobs,
+            "course_enrollments": course_enrollments,
+            "completed_enrollments": completed_enrollments,
             "present_today": present_today,
-            "attendance_rate": att_rate,
-            "course_completion_rate": 78.5,
-            "placement_rate": 84.0,
-            "anti_spoof_preventions": max(14, liveness_verified_count)
+            "today_attendance_rate": today_att_rate,
+            "attendance_rate": attendance_percentage,
+            "attendance_percentage": attendance_percentage,
+            "course_completion_rate": course_completion_rate,
+            "avg_assessment_score": avg_assessment_score,
+            "at_risk_students": at_risk_students,
+            "placement_applications": placement_applications,
+            "successful_placements": successful_placements,
+            "placement_rate": placement_rate,
+            "certificates_issued": certificates_issued,
+            "anti_spoof_preventions": liveness_verified_count,
+            "institutional_performance": institutional_performance,
         },
         "daily_attendance_trend": daily_trend,
         "department_distribution": department_distribution,
-        "in_demand_skills": [
-            {"skill": "Computer Vision / OpenCV", "demand": 94},
-            {"skill": "FastAPI & Microservices", "demand": 88},
-            {"skill": "Cooperative Accounting ERP", "demand": 82},
-            {"skill": "React & Modern UI", "demand": 79},
-            {"skill": "Agri-IoT Systems", "demand": 71}
-        ]
+        "in_demand_skills": in_demand_skills,
     }
 
-# 9. AI Chatbot
+@app.get("/api/analytics/me")
+def get_my_student_analytics(current_user: User = Depends(auth_get_current_user), db: Session = Depends(get_db)):
+    """Real database-driven personal analytics for the logged-in student."""
+    from sqlalchemy import func
+
+    total_sessions = db.query(Attendance.date).distinct().count()
+    my_att_logs = db.query(Attendance).filter(Attendance.user_id == current_user.id).order_by(Attendance.date.asc()).all()
+    present_sessions = sum(1 for a in my_att_logs if (a.status or "").lower() == "present")
+    attendance_percentage = round(min(100.0, (present_sessions / total_sessions) * 100.0), 1) if total_sessions > 0 else 0.0
+
+    # Group my attendance by date (last 7 distinct dates recorded in system)
+    recent_dates = [r[0] for r in db.query(Attendance.date).distinct().order_by(Attendance.date.desc()).limit(7).all()]
+    recent_dates.reverse()
+    my_present_dates = {a.date for a in my_att_logs if (a.status or "").lower() == "present"}
+    weekly_attendance = [
+        {"label": d, "present": 1 if d in my_present_dates else 0, "absent": 0 if d in my_present_dates else 1}
+        for d in recent_dates
+    ]
+
+    # Course enrollments & progress
+    enrollments = db.query(CourseEnrollment).filter(CourseEnrollment.student_id == current_user.id).all()
+    course_progress_list = [
+        {
+            "course_id": e.course_id,
+            "course_title": e.course.title if e.course else f"Course #{e.course_id}",
+            "progress_percentage": float(e.progress_percentage or 0.0),
+            "completed_modules": int(e.completed_modules or 0),
+            "total_modules": int(e.total_modules or 5),
+            "status": e.enrollment_status
+        }
+        for e in enrollments
+    ]
+    completed_courses = sum(1 for e in enrollments if e.enrollment_status == "Completed")
+    avg_course_progress = round(sum(c["progress_percentage"] for c in course_progress_list) / len(course_progress_list), 1) if course_progress_list else 0.0
+
+    # Assessments
+    avg_ass = db.query(func.avg((StudentAssessment.score / func.nullif(StudentAssessment.max_score, 0)) * 100.0)).filter(
+        StudentAssessment.user_id == current_user.id
+    ).scalar()
+    avg_assessment_score = round(float(avg_ass), 1) if avg_ass is not None else 0.0
+
+    # Certificates
+    my_certs = db.query(Certificate).filter(
+        Certificate.user_id == current_user.id,
+        Certificate.status.in_(["Valid", "Verified"])
+    ).all()
+
+    # Verified skills + profile skills
+    verified_skill_rows = db.query(StudentSkill).filter(StudentSkill.user_id == current_user.id).all()
+    verified_skills = [
+        {"skill_name": s.skill_name, "level": s.level, "source": s.source, "verified": s.verified, "evidence_ref": s.evidence_ref}
+        for s in verified_skill_rows
+    ]
+
+    # Job matches from real Job rows
+    jobs = db.query(Job).filter(Job.status == "Open").all()
+    job_matches = sorted(
+        [
+            {
+                "job_id": j.id,
+                "title": j.title,
+                "company": j.company,
+                "match_score": calculate_skill_match(current_user.skills or "", j.required_skills),
+                "is_demo": bool(j.is_demo)
+            }
+            for j in jobs
+        ],
+        key=lambda x: x["match_score"],
+        reverse=True
+    )
+
+    my_apps_count = db.query(JobApplication).filter(
+        JobApplication.user_id == current_user.id,
+        JobApplication.status != "Withdrawn"
+    ).count()
+
+    return {
+        "student_id": current_user.student_id or str(current_user.id),
+        "student_name": current_user.name,
+        "attendance_count": present_sessions,
+        "total_sessions": total_sessions,
+        "attendance_percentage": attendance_percentage,
+        "weekly_attendance": weekly_attendance,
+        "enrolled_courses_count": len(enrollments),
+        "completed_courses_count": completed_courses,
+        "avg_course_progress": avg_course_progress,
+        "course_progress_list": course_progress_list,
+        "avg_assessment_score": avg_assessment_score,
+        "certificates_count": len(my_certs),
+        "certificates": [{"certificate_no": c.certificate_no, "course_title": c.course_title, "grade": c.grade} for c in my_certs],
+        "verified_skills": verified_skills,
+        "profile_skills": [s.strip() for s in (current_user.skills or "").split(",") if s.strip()],
+        "job_matches": job_matches[:5],
+        "applications_count": my_apps_count
+    }
+
+# 9. AI Chatbot (Authenticated & Role-Scoped)
 @app.post("/api/ai/chat")
-def ai_chat(req: ChatRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == (req.user_id or 1)).first()
-    if not user:
-        user = db.query(User).first()
-        
-    att_count = db.query(Attendance).filter(Attendance.user_id == user.id).count()
-    jobs_data = [{"title": j.title, "company": j.company, "salary": j.salary, "required_skills": j.required_skills} for j in db.query(Job).all()]
-    courses_data = [{"title": c.title, "duration": c.duration, "category": getattr(c, 'category', 'General')} for c in db.query(Course).all()]
+def ai_chat(
+    req: ChatRequest,
+    current_user: User = Depends(auth_get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Prevent IDOR: students can only access their own records; reject probing another user_id
+    if req.user_id is not None and req.user_id != current_user.id:
+        if current_user.role == "student":
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied: Students may not query another user's private chatbot context."
+            )
+
+    target_user = current_user
+    if current_user.role in ("trainer", "admin", "ncct_admin") and req.user_id is not None and req.user_id != current_user.id:
+        queried = db.query(User).filter(User.id == req.user_id).first()
+        if not queried:
+            raise HTTPException(status_code=404, detail="Target user not found")
+        target_user = queried
+
+    total_sessions = db.query(Attendance.date).distinct().count()
+    att_count = db.query(Attendance).filter(
+        Attendance.user_id == target_user.id,
+        Attendance.status == "Present"
+    ).count()
+
+    jobs_query = db.query(Job)
+    if target_user.role == "employer":
+        jobs_query = jobs_query.filter(Job.employer_id == target_user.id)
+    jobs_data = [
+        {
+            "title": j.title,
+            "company": j.company,
+            "salary": j.salary,
+            "required_skills": j.required_skills,
+            "is_demo": bool(j.is_demo)
+        }
+        for j in jobs_query.all()
+    ]
+    courses_data = [
+        {"title": c.title, "duration": c.duration, "category": getattr(c, "category", "General")}
+        for c in db.query(Course).all()
+    ]
+
+    my_enrollments = db.query(CourseEnrollment).filter(CourseEnrollment.student_id == target_user.id).all()
+    enrollments_data = [
+        {
+            "course_title": e.course.title if e.course else f"Course #{e.course_id}",
+            "progress_percentage": e.progress_percentage,
+            "status": e.enrollment_status
+        }
+        for e in my_enrollments
+    ]
+    certs_count = db.query(Certificate).filter(
+        Certificate.user_id == target_user.id,
+        Certificate.status.in_(["Valid", "Verified"])
+    ).count()
+    apps_count = db.query(JobApplication).filter(
+        JobApplication.user_id == target_user.id,
+        JobApplication.status != "Withdrawn"
+    ).count()
+
+    cohort_summary = None
+    if current_user.role in ("trainer", "admin", "ncct_admin"):
+        total_stu = db.query(User).filter(User.role == "student").count()
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        pres_today = db.query(Attendance.user_id).filter(Attendance.date == today_str, Attendance.status == "Present").distinct().count()
+        cohort_summary = {
+            "total_students": total_stu,
+            "present_today": pres_today,
+            "attendance_rate": round((pres_today / total_stu) * 100.0, 1) if total_stu > 0 else 0.0,
+            "total_courses": len(courses_data),
+            "at_risk_students": db.query(StudentRiskPrediction).filter(StudentRiskPrediction.risk_level == "High Risk").count()
+        }
 
     user_dict = {
-        "name": user.name,
-        "department": user.department,
-        "skills": user.skills
+        "name": target_user.name,
+        "role": target_user.role,
+        "department": target_user.department,
+        "skills": target_user.skills
     }
-    
-    return get_ai_chat_response(req.query, user_dict, att_count, jobs_data, courses_data)
+
+    return get_ai_chat_response(
+        query=req.query,
+        user_profile=user_dict,
+        attendance_count=att_count,
+        jobs=jobs_data,
+        courses=courses_data,
+        total_sessions=total_sessions,
+        enrollments=enrollments_data,
+        certificates_count=certs_count,
+        applications_count=apps_count,
+        cohort_summary=cohort_summary
+    )
 
 # ── AI Configuration (Settings Panel) ──────────────────────────────────────────
 class AIConfigRequest(BaseModel):
@@ -2730,19 +3438,21 @@ class AIConfigRequest(BaseModel):
     model: Optional[str] = None             # optional model override
 
 @app.get("/api/ai/config")
-def get_ai_config_endpoint():
+def get_ai_config_endpoint(current_user: User = Depends(auth_get_current_user)):
     """Return current AI provider configuration (never exposes the key itself)"""
     return get_ai_config()
 
 @app.post("/api/ai/config")
-def update_ai_config_endpoint(req: AIConfigRequest):
-    """Persist provider, API key, and optional model to in-memory config and .env file"""
-    result = update_ai_config(
+def update_ai_config_endpoint(
+    req: AIConfigRequest,
+    current_user: User = Depends(require_role("admin", "ncct_admin"))
+):
+    """Persist provider, API key, and optional model to in-memory config and .env file (Admin only)"""
+    return update_ai_config(
         provider=req.provider,
         api_key=req.api_key,
         model=req.model
     )
-    return result
 
 
 
@@ -3010,7 +3720,10 @@ def get_student_risk_profile(
     }
 
 @app.post("/api/risk/predict/all")
-def trigger_all_risk_predictions(db: Session = Depends(get_db)):
+def trigger_all_risk_predictions(
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
     """Run batch prediction engine across all registered students"""
     results = risk_engine.predict_and_save_all(db)
     return {
@@ -3020,7 +3733,11 @@ def trigger_all_risk_predictions(db: Session = Depends(get_db)):
     }
 
 @app.post("/api/risk/predict/student/{student_id}")
-def trigger_single_risk_prediction(student_id: str, db: Session = Depends(get_db)):
+def trigger_single_risk_prediction(
+    student_id: str,
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
     """Trigger single-student risk recalculation on demand"""
     user = db.query(User).filter(
         (User.student_id == student_id) | (User.id == (int(student_id) if student_id.isdigit() else -1))
@@ -3066,11 +3783,14 @@ def trigger_single_risk_prediction(student_id: str, db: Session = Depends(get_db
 def get_interventions(
     student_id: Optional[str] = None,
     status: Optional[str] = None,
+    current_user: User = Depends(auth_get_current_user),
     db: Session = Depends(get_db)
 ):
-    """List recorded interventions with status filter"""
+    """List recorded interventions with role scoping and status filter"""
     q = db.query(StudentIntervention)
-    if student_id:
+    if current_user.role == "student":
+        q = q.filter(StudentIntervention.user_id == current_user.id)
+    elif student_id:
         q = q.filter(StudentIntervention.student_id == student_id)
     if status and status.lower() != "all":
         q = q.filter(StudentIntervention.status == status)
@@ -3098,7 +3818,11 @@ def get_interventions(
     ]
 
 @app.post("/api/risk/interventions")
-def create_intervention(req: RecordInterventionRequest, db: Session = Depends(get_db)):
+def create_intervention(
+    req: RecordInterventionRequest,
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
     """Record a targeted faculty/trainer intervention action"""
     user = db.query(User).filter(
         (User.student_id == req.student_id) | (User.id == (int(req.student_id) if req.student_id.isdigit() else -1))
@@ -3157,7 +3881,11 @@ def update_intervention(intervention_id: int, req: UpdateInterventionRequest, cu
     }
 
 @app.post("/api/risk/feedback")
-def submit_prediction_feedback(req: PredictionFeedbackRequest, db: Session = Depends(get_db)):
+def submit_prediction_feedback(
+    req: PredictionFeedbackRequest,
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
     """Record educator feedback on prediction quality (True Positive / False Alarm)"""
     pred = db.query(StudentRiskPrediction).filter(StudentRiskPrediction.id == req.prediction_id).first()
     if not pred:
@@ -3180,7 +3908,10 @@ def submit_prediction_feedback(req: PredictionFeedbackRequest, db: Session = Dep
     }
 
 @app.get("/api/risk/model/metrics")
-def get_model_metrics(db: Session = Depends(get_db)):
+def get_model_metrics(
+    current_user: User = Depends(auth_get_current_user),
+    db: Session = Depends(get_db)
+):
     """Return transparent ML evaluation metrics, cross-validation scores and confusion matrix"""
     active = db.query(MLModelMetadata).filter(MLModelMetadata.is_active == True).order_by(MLModelMetadata.id.desc()).first()
     if not active:
@@ -3217,12 +3948,12 @@ def get_model_metrics(db: Session = Depends(get_db)):
     }
 
 @app.post("/api/risk/model/retrain")
-def retrain_model_endpoint(req: RetrainModelRequest, db: Session = Depends(get_db)):
-    """Admin endpoint to retrain and re-evaluate the risk prediction classifier"""
-    allowed_roles = {"admin", "trainer", "institution_admin", "ncct_admin"}
-    if req.requester_role and req.requester_role not in allowed_roles:
-        raise HTTPException(status_code=403, detail="Unauthorized: Only admins and trainers can retrain AI models.")
-
+def retrain_model_endpoint(
+    req: RetrainModelRequest,
+    current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
+    db: Session = Depends(get_db)
+):
+    """Admin/Trainer endpoint to retrain and re-evaluate the risk prediction classifier"""
     res = risk_engine.train_model(db, model_type=req.model_type or "RandomForestClassifier")
     if res.get("success"):
         # Recompute predictions with updated model

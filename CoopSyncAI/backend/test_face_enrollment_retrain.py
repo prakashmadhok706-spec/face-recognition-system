@@ -34,8 +34,8 @@ from main import app
 
 _test_client = TestClient(app)
 
-def http_get(endpoint):
-    resp = _test_client.get(f"/api/{endpoint.lstrip('/')}")
+def http_get(endpoint, extra_headers=ADMIN_AUTH_HEADER):
+    resp = _test_client.get(f"/api/{endpoint.lstrip('/')}", headers=extra_headers)
     return resp.json()
 
 def http_post(endpoint, payload, extra_headers=ADMIN_AUTH_HEADER):
@@ -158,9 +158,9 @@ def test_all():
 
     print("\n=== 9. Testing Asynchronous Model Retraining ===")
     # Verify student cannot trigger training
-    unauth_train = http_post("train", {"requester_role": "student"})
-    assert not unauth_train.get("success"), "Student cannot trigger training"
-    print("[PASS] Unauthorized training trigger blocked:", unauth_train.get("message"))
+    unauth_train = http_post("train", {}, extra_headers=STUDENT_AUTH_HEADER)
+    assert not unauth_train.get("success"), f"Student cannot trigger training: {unauth_train}"
+    print("[PASS] Unauthorized training trigger blocked:", unauth_train.get("message") or unauth_train.get("detail"))
 
     # Wait if previous training job is still in progress
     for _ in range(15):

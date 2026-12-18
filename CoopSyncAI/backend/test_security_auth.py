@@ -310,14 +310,28 @@ class TestCoopSyncSecurityPhase1(unittest.TestCase):
         finally:
             db.close()
 
-        # Attempt QR verification for non-existent student ID
-        resp = client.post("/api/attendance/qr/verify", json={
+        # Unauthenticated QR verification must be rejected (401)
+        unauth_resp = client.post("/api/attendance/qr/verify", json={
             "qr_text": "CS-INVALID-SESSION-TEST",
             "student_id": "GHOST_STUDENT_999999",
             "latitude": 28.6139,
             "longitude": 77.2090,
             "accuracy": 10.0
         })
+        self.assertEqual(unauth_resp.status_code, 401)
+
+        # Attempt QR verification for non-existent student ID as admin
+        resp = client.post(
+            "/api/attendance/qr/verify",
+            headers={"Authorization": f"Bearer {self.admin_token}"},
+            json={
+                "qr_text": "CS-INVALID-SESSION-TEST",
+                "student_id": "GHOST_STUDENT_999999",
+                "latitude": 28.6139,
+                "longitude": 77.2090,
+                "accuracy": 10.0
+            }
+        )
         # Must NOT succeed or fallback to User 1
         self.assertFalse(resp.json().get("success"))
         

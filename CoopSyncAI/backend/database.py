@@ -71,6 +71,25 @@ class User(Base):
     interventions = relationship("StudentIntervention", back_populates="user", cascade="all, delete-orphan")
     enrollments = relationship("CourseEnrollment", back_populates="student", cascade="all, delete-orphan")
     posted_jobs = relationship("Job", back_populates="employer", foreign_keys="Job.employer_id")
+    verified_skills = relationship("StudentSkill", back_populates="user", cascade="all, delete-orphan")
+
+class StudentSkill(Base):
+    __tablename__ = "student_skills"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    skill_name = Column(String(100), nullable=False)
+    level = Column(String(40), default="Verified Proficient") # Beginner, Intermediate, Verified Proficient
+    source = Column(String(60), default="Course Completion") # Course Completion, Assessment, Faculty Verified, Profile
+    evidence_ref = Column(String(200), nullable=True)
+    verified = Column(Boolean, default=True)
+    verified_by = Column(String(100), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "skill_name", name="uq_user_skill_name"),
+    )
+
+    user = relationship("User", back_populates="verified_skills")
 
 class Attendance(Base):
     __tablename__ = "attendances"
@@ -194,7 +213,10 @@ class Job(Base):
     required_skills = Column(Text, default="Python, OpenCV, Computer Vision, FastAPI")
     description = Column(Text)
     openings = Column(Integer, default=3)
-    deadline = Column(String(30), default="2026-10-30")
+    deadline = Column(String(30), default="2026-12-31")
+    status = Column(String(30), default="Open") # Open, Closed
+    is_demo = Column(Boolean, default=False)
+    min_attendance_pct = Column(Float, default=0.0)
     logo = Column(String(255), default="https://images.unsplash.com/photo-1549923746-c502d488b3ea?w=100")
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -207,10 +229,16 @@ class JobApplication(Base):
     job_id = Column(Integer, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     applicant_name = Column(String(100))
-    match_score = Column(Integer, default=85)
+    match_score = Column(Integer, default=0)
     resume_note = Column(Text)
-    status = Column(String(30), default="Shortlisted") # Applied, Shortlisted, Interviewed, Hired
+    status = Column(String(30), default="Applied") # Applied, Shortlisted, Interviewed, Hired, Rejected, Withdrawn
+    status_history_json = Column(Text, default="[]")
     applied_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("job_id", "user_id", name="uq_job_user_application"),
+    )
 
     job = relationship("Job", back_populates="applications")
     user = relationship("User", back_populates="applications")
@@ -376,48 +404,58 @@ def seed_catalog_if_empty():
             db.add_all(initial_courses)
             db.commit()
 
-        # Seed Jobs if none exist
-        if db.query(Job).count() == 0:
+        # Seed clearly labeled demo Jobs ONLY outside production when table is empty
+        app_env = os.getenv("APP_ENV", "development").strip().lower()
+        if app_env != "production" and db.query(Job).count() == 0:
             employer = db.query(User).filter(User.role == "employer").first()
             emp_id = employer.id if employer else None
             initial_jobs = [
                 Job(
                     employer_id=emp_id,
-                    title="Computer Vision & AI Engineer",
-                    company="National Cooperative Development Corporation (NCDC)",
+                    title="Computer Vision & AI Engineer (Demo)",
+                    company="National Cooperative Development Corp (Sample)",
                     location="New Delhi (Hybrid)",
                     type="Full-time",
                     salary="₹8.0 - 12.0 LPA",
                     required_skills="Python, OpenCV, PyTorch, FastAPI, Computer Vision",
-                    description="Develop edge biometric authentication and automated sorting systems for agricultural cooperatives.",
+                    description="[DEMO LISTING] Sample position for testing edge biometric authentication and placement matching.",
                     openings=2,
-                    deadline="2026-12-31",
+                    deadline="2027-12-31",
+                    status="Open",
+                    is_demo=True,
+                    min_attendance_pct=75.0,
                     logo="https://images.unsplash.com/photo-1549923746-c502d488b3ea?w=100"
                 ),
                 Job(
                     employer_id=emp_id,
-                    title="Cooperative Operations & ERP Analyst",
-                    company="AMUL / Gujarat Cooperative Milk Marketing Fed",
+                    title="Cooperative Operations & ERP Analyst (Demo)",
+                    company="Cooperative Milk Federation (Sample)",
                     location="Anand, Gujarat",
                     type="Full-time",
                     salary="₹6.5 - 9.5 LPA",
                     required_skills="PostgreSQL, SQLAlchemy, Business Intelligence, ERP Systems",
-                    description="Manage cooperative supply chain databases, member analytics, and digital attendance compliance.",
+                    description="[DEMO LISTING] Sample role for testing cooperative supply chain analytics and attendance compliance.",
                     openings=4,
-                    deadline="2026-11-30",
+                    deadline="2027-11-30",
+                    status="Open",
+                    is_demo=True,
+                    min_attendance_pct=70.0,
                     logo="https://images.unsplash.com/photo-1560179707-f14e90ef3623?w=100"
                 ),
                 Job(
                     employer_id=emp_id,
-                    title="IoT Edge Solutions Apprentice",
-                    company="IFFCO Smart AgTech Division",
+                    title="IoT Edge Solutions Apprentice (Demo)",
+                    company="Agri-Coop Smart Tech Division (Sample)",
                     location="Gurugram (On-site)",
                     type="Cooperative Apprentice",
                     salary="₹30,000 / month stipend",
                     required_skills="Embedded C, Python, MQTT, Sensors, IoT",
-                    description="Deploy GPS and telemetry gateways for cooperative warehouses and cold chain distribution centers.",
+                    description="[DEMO LISTING] Sample apprenticeship for cooperative warehouse telemetry and cold chain tracking.",
                     openings=5,
-                    deadline="2026-12-15",
+                    deadline="2027-12-15",
+                    status="Open",
+                    is_demo=True,
+                    min_attendance_pct=65.0,
                     logo="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=100"
                 )
             ]
@@ -467,8 +505,26 @@ def init_db():
             # Jobs columns
             res_jobs = conn.execute(text("PRAGMA table_info(jobs)")).fetchall()
             jobs_cols = {row[1] for row in res_jobs}
-            if "employer_id" not in jobs_cols:
-                conn.execute(text("ALTER TABLE jobs ADD COLUMN employer_id INTEGER"))
+            job_new_cols = [
+                ("employer_id", "INTEGER"),
+                ("status", "VARCHAR(30) DEFAULT 'Open'"),
+                ("is_demo", "BOOLEAN DEFAULT 0"),
+                ("min_attendance_pct", "FLOAT DEFAULT 0.0"),
+            ]
+            for col_name, col_type in job_new_cols:
+                if col_name not in jobs_cols:
+                    conn.execute(text(f"ALTER TABLE jobs ADD COLUMN {col_name} {col_type}"))
+
+            # JobApplications columns
+            res_apps = conn.execute(text("PRAGMA table_info(job_applications)")).fetchall()
+            apps_cols = {row[1] for row in res_apps}
+            app_new_cols = [
+                ("status_history_json", "TEXT DEFAULT '[]'"),
+                ("updated_at", "DATETIME"),
+            ]
+            for col_name, col_type in app_new_cols:
+                if col_name not in apps_cols:
+                    conn.execute(text(f"ALTER TABLE job_applications ADD COLUMN {col_name} {col_type}"))
 
             conn.commit()
     except Exception as e:

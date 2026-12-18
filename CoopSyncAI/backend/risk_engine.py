@@ -8,7 +8,7 @@ from typing import Dict, Any, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 from database import (
-    User, Attendance, Course, Certificate, Job, JobApplication,
+    User, Attendance, Course, CourseEnrollment, Certificate, Job, JobApplication,
     StudentAssessment, StudentRiskPrediction, MLModelMetadata,
     StudentIntervention, PredictionFeedback
 )
@@ -147,51 +147,57 @@ class StudentRiskEngine:
 
     def extract_student_features(self, student: User, db: Session) -> Dict[str, Any]:
         """
-        Gathers multidimensional educational features for a single student.
+        Gathers multidimensional educational features for a single student from real database records.
         """
-        # 1. Attendance percentage
+        # 1. Attendance percentage from actual database logs
         att_logs = db.query(Attendance).filter(Attendance.user_id == student.id).all()
-        # Benchmark total expected sessions in current cooperative term: 30 sessions
-        expected_sessions = 30
+        distinct_campus_dates = db.query(Attendance.date).distinct().count()
         present_count = len([a for a in att_logs if (a.status or "").lower() == "present"])
-        
-        # If student has few or no logs in local testing, calibrate based on assessments or default
-        if len(att_logs) == 0:
-            # Baseline estimation from assessments or department norms
-            ass_first = db.query(StudentAssessment).filter(StudentAssessment.user_id == student.id).first()
-            if ass_first and ass_first.score < 50.0:
-                attendance_pct = 54.0
-            elif ass_first and ass_first.score < 65.0:
-                attendance_pct = 68.0
-            else:
-                attendance_pct = 86.0
+        missing_attendance = len(att_logs) == 0
+
+        if missing_attendance or distinct_campus_dates == 0:
+            attendance_pct = 0.0
         else:
-            attendance_pct = round(min(100.0, (present_count / max(1, min(expected_sessions, max(len(att_logs), 5)))) * 100.0), 1)
+            denominator = max(distinct_campus_dates, len(att_logs))
+            attendance_pct = round(min(100.0, (present_count / max(1, denominator)) * 100.0), 1)
 
         # 2. Assessment scores
         assessments = db.query(StudentAssessment).filter(StudentAssessment.user_id == student.id).all()
+        missing_assessments = len(assessments) == 0
         if assessments:
-            total_weighted = sum(a.score * (a.weight or 1.0) for a in assessments)
+            total_weighted = sum(
+                ((a.score / max(1.0, a.max_score or 100.0)) * 100.0) * (a.weight or 1.0)
+                for a in assessments
+            )
             sum_weights = sum(a.weight or 1.0 for a in assessments)
             assessment_avg = round(total_weighted / max(0.1, sum_weights), 1)
         else:
-            assessment_avg = 72.0
+            assessment_avg = 0.0
 
-        # 3. Course completion rate
-        courses = db.query(Course).all()
-        certificates = db.query(Certificate).filter(Certificate.user_id == student.id).all()
+        # 3. Real Course completion rate from student's CourseEnrollment records
+        enrollments = db.query(CourseEnrollment).filter(CourseEnrollment.student_id == student.id).all()
+        certificates = db.query(Certificate).filter(
+            Certificate.user_id == student.id,
+            Certificate.status.in_(["Valid", "Verified"])
+        ).all()
         cert_count = len(certificates)
-        if courses:
-            avg_course_prog = sum(c.progress_percentage or 70 for c in courses) / len(courses)
-            # Boost if student earned certificates
-            course_completion_pct = round(min(100.0, avg_course_prog * 0.75 + (cert_count * 12.0)), 1)
+        if enrollments:
+            course_completion_pct = round(
+                sum(float(e.progress_percentage or 0.0) for e in enrollments) / len(enrollments),
+                1
+            )
         else:
-            course_completion_pct = 75.0
+            course_completion_pct = 0.0
 
-        # 4. Learning Activity Score (0 - 100)
-        # Based on attendance count, certificate count, and assessment consistency
-        activity_points = min(40.0, len(att_logs) * 8.0) + min(30.0, cert_count * 15.0) + min(30.0, len(assessments) * 2.0)
-        learning_activity_score = round(min(100.0, max(25.0, activity_points)), 1)
+        # 4. Learning Activity Score (0 - 100) from real attendance, modules, certs, and assessments
+        completed_mods = sum(int(e.completed_modules or 0) for e in enrollments)
+        activity_points = (
+            min(35.0, present_count * 7.0) +
+            min(25.0, completed_mods * 5.0) +
+            min(20.0, cert_count * 15.0) +
+            min(20.0, len(assessments) * 2.0)
+        )
+        learning_activity_score = round(min(100.0, max(0.0, activity_points)), 1)
 
         # 5. Skills development & count
         raw_skills = (student.skills or "").split(",")
@@ -199,30 +205,31 @@ class StudentRiskEngine:
         skills_count = len(cleaned_skills)
         skill_breadth_score = round(min(100.0, skills_count * 16.5), 1)
 
-        # 6. Placement readiness
+        # 6. Placement readiness from real Job postings
         jobs = db.query(Job).all()
         if jobs and cleaned_skills:
             all_req_skills = []
             for j in jobs:
                 if j.required_skills:
-                    all_req_skills.extend([s.strip().lower() for s in j.required_skills.split(",")])
+                    all_req_skills.extend([s.strip().lower() for s in j.required_skills.split(",") if s.strip()])
             unique_req = set(all_req_skills)
             matched = sum(1 for s in cleaned_skills if any(s.lower() in req or req in s.lower() for req in unique_req))
-            placement_readiness = round(min(100.0, (matched / max(1, len(unique_req) * 0.35)) * 100.0), 1)
+            placement_readiness = round(min(100.0, (matched / max(1, len(unique_req) * 0.5)) * 100.0), 1)
         else:
-            placement_readiness = round(min(100.0, skills_count * 18.0), 1)
+            placement_readiness = 0.0
 
-        # 7. Assignment submission rate
+        # 7. Assignment / assessment completion ratio
         if assessments:
             assignment_submission_rate = round(min(100.0, (len(assessments) / 15.0) * 100.0), 1)
         else:
-            assignment_submission_rate = 80.0
+            assignment_submission_rate = 0.0
 
-        # 8. Attendance trend slope (-1.0 to 1.0, normalized to 0.0 to 100.0 where 50 is stable)
+        # 8. Attendance trend slope normalized 0..100 (50 = neutral when insufficient history)
         attendance_trend_slope = 50.0
-        if len(att_logs) >= 2:
-            # Positive if recent attendances are frequent
-            attendance_trend_slope = 65.0
+        if len(att_logs) >= 4:
+            recent_present = sum(1 for a in att_logs[-2:] if (a.status or "").lower() == "present")
+            earlier_present = sum(1 for a in att_logs[:2] if (a.status or "").lower() == "present")
+            attendance_trend_slope = round(max(10.0, min(90.0, 50.0 + (recent_present - earlier_present) * 15.0)), 1)
 
         return {
             "attendance_pct": attendance_pct,
@@ -235,7 +242,9 @@ class StudentRiskEngine:
             "attendance_trend_slope": attendance_trend_slope,
             "skills_count": skills_count,
             "cert_count": cert_count,
-            "assessment_count": len(assessments)
+            "assessment_count": len(assessments),
+            "enrollment_count": len(enrollments),
+            "has_missing_data": missing_attendance or missing_assessments or (len(enrollments) == 0),
         }
 
     def _generate_synthetic_training_data(self, n_samples: int = 360) -> Tuple[np.ndarray, np.ndarray]:
@@ -592,8 +601,9 @@ class StudentRiskEngine:
             "explainability": explainability,
             "recommendations": recommendations,
             "ml_probabilities": ml_probabilities,
-            "is_preliminary": self.is_preliminary or (self.model is None),
-            "model_version": self.model_metadata.get("version_name") if self.model_metadata else "v1.0-baseline"
+            "is_preliminary": bool(self.is_preliminary or (self.model is None) or feats.get("has_missing_data")),
+            "model_version": self.model_metadata.get("version_name") if self.model_metadata else "v1.0-baseline",
+            "disclaimer": "Predictive risk indicator derived from current ERP records (synthetic ML calibration + rules); not a confirmed academic outcome."
         }
 
     def predict_and_save_all(self, db: Session) -> List[Dict[str, Any]]:
@@ -728,12 +738,10 @@ class StudentRiskEngine:
             for p in predictions
         ]
 
-        # Weekly/Monthly Risk Trend (aggregated history)
+        # Current aggregated risk snapshot (no fabricated past-week history)
+        current_avg_score = round(sum(p.risk_score for p in predictions) / max(1, total), 1)
         trend = [
-            {"period": "Week 1", "high_risk_count": max(0, len(high_risk) + 1), "avg_risk_score": 46.2},
-            {"period": "Week 2", "high_risk_count": max(0, len(high_risk) + 1), "avg_risk_score": 44.8},
-            {"period": "Week 3", "high_risk_count": len(high_risk), "avg_risk_score": 42.1},
-            {"period": "Current", "high_risk_count": len(high_risk), "avg_risk_score": round(sum(p.risk_score for p in predictions) / max(1, total), 1)}
+            {"period": "Current Cohort Snapshot", "high_risk_count": len(high_risk), "avg_risk_score": current_avg_score}
         ]
 
         # Interventions summary

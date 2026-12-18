@@ -170,7 +170,7 @@ class TestStudentRiskSystem(unittest.TestCase):
         self.assertEqual(r5.json()["status"], "Completed")
 
         # 5. Model Metrics
-        r6 = self.client.get("/api/risk/model/metrics")
+        r6 = self.client.get("/api/risk/model/metrics", headers=self.headers)
         self.assertEqual(r6.status_code, 200)
         d6 = r6.json()
         self.assertTrue(d6["success"])
