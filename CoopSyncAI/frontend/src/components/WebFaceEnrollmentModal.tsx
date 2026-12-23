@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   Camera, 
-  ShieldCheck, 
   AlertCircle, 
   CheckCircle2, 
   RefreshCw, 
@@ -10,14 +9,10 @@ import {
   RotateCcw, 
   X, 
   Sparkles, 
-  UserCheck, 
   Eye, 
-  Sliders, 
   Cpu, 
   Lock,
-  ChevronRight,
   Info,
-  Layers
 } from 'lucide-react';
 import { 
   captureSampleApi, 
@@ -63,7 +58,8 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
   initialSelectedStudentId,
   onEnrollmentComplete
 }) => {
-  const [selectedStudentId, setSelectedStudentId] = useState<string>(initialSelectedStudentId || '');
+  const [chosenId, setSelectedStudentId] = useState('');
+  const selectedStudentId = chosenId || initialSelectedStudentId || studentsList[0]?.student_id || '';
   const [consentGiven, setConsentGiven] = useState<boolean>(false);
   const [targetSamples, setTargetSamples] = useState<number>(50);
   const [sampleCount, setSampleCount] = useState<number>(0);
@@ -72,7 +68,6 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [cameraActive, setCameraActive] = useState<boolean>(false);
-  const [cameraPermission, setCameraPermission] = useState<'prompt' | 'granted' | 'denied'>('prompt');
   const [cameraError, setCameraError] = useState<string | null>(null);
 
   // Capture states
@@ -95,7 +90,7 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
   // Retraining state
   const [isRetraining, setIsRetraining] = useState<boolean>(false);
   const [trainStatus, setTrainStatus] = useState<any>(null);
-  const [trainPollingTimer, setTrainPollingTimer] = useState<any>(null);
+  const trainPollingTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Sync ref with states for interval loops
   useEffect(() => {
@@ -103,14 +98,6 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
     isPausedRef.current = isPaused;
   }, [isCapturing, isPaused]);
 
-  // Preselect student if provided
-  useEffect(() => {
-    if (initialSelectedStudentId) {
-      setSelectedStudentId(initialSelectedStudentId);
-    } else if (studentsList.length > 0 && !selectedStudentId) {
-      setSelectedStudentId(studentsList[0].student_id);
-    }
-  }, [initialSelectedStudentId, studentsList]);
 
   // Query existing samples when selected student changes
   useEffect(() => {
@@ -124,7 +111,10 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
   }, [selectedStudentId]);
 
   // Start Camera
+  const cameraStream = useRef<MediaStream | null>(null);
+  const cameraRequest = useRef(0);
   const startCamera = async () => {
+    const request = ++cameraRequest.current;
     setCameraError(null);
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -135,20 +125,24 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
             facingMode: 'user'
           }
         });
+        if (request !== cameraRequest.current || !videoRef.current) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        cameraStream.current?.getTracks().forEach(track => track.stop());
+        cameraStream.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           videoRef.current.play();
         }
         setCameraActive(true);
-        setCameraPermission('granted');
         setStatusMessage('Camera active. Ready for biometric sample enrollment.');
         setFeedbackType('info');
       } else {
-        setCameraPermission('denied');
         setCameraError('Webcam API is not supported in this browser environment.');
       }
     } catch (err: any) {
-      setCameraPermission('denied');
+      if (request !== cameraRequest.current) return;
       setCameraError(`Camera permission denied or camera device in use: ${err.message}`);
       setFeedbackType('error');
     }
@@ -156,25 +150,20 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
 
   // Stop Camera
   const stopCamera = useCallback(() => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach((track) => track.stop());
-      videoRef.current.srcObject = null;
-    }
+    cameraRequest.current++;
+    cameraStream.current?.getTracks().forEach(track => track.stop());
+    cameraStream.current = null;
     setCameraActive(false);
   }, []);
 
-  // Lifecycle camera control
   useEffect(() => {
-    if (isOpen && consentGiven) {
-      startCamera();
-    } else {
-      stopCamera();
-    }
+    if (!isOpen || !consentGiven) return;
+    const timer = window.setTimeout(startCamera, 0);
     return () => {
+      window.clearTimeout(timer);
       stopCamera();
       if (captureLoopTimer.current) clearInterval(captureLoopTimer.current);
-      if (trainPollingTimer) clearInterval(trainPollingTimer);
+      if (trainPollingTimer.current) clearInterval(trainPollingTimer.current);
     };
   }, [isOpen, consentGiven, stopCamera]);
 
@@ -322,7 +311,7 @@ export const WebFaceEnrollmentModal: React.FC<WebFaceEnrollmentModalProps> = ({
         setFeedbackType('error');
       }
     }, 800);
-    setTrainPollingTimer(timer);
+    trainPollingTimer.current = timer;
   };
 
   if (!isOpen) return null;

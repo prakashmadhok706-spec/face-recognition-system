@@ -30,6 +30,7 @@ class RegisterRequest(BaseModel):
 
 class FaceRecognizeRequest(BaseModel):
     image_base64: str
+    additional_frames: Optional[tuple[str, str]] = None
     liveness_token: Optional[str] = None
     student_id: Optional[str] = None
     latitude: Optional[float] = None

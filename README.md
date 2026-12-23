@@ -183,18 +183,29 @@ face-recognition-system/
 │
 ├── CoopSyncAI/                                # Enterprise Web Platform & Microservices
 │   ├── backend/
-│   │   ├── main.py                           # FastAPI core application & REST endpoints
-│   │   ├── database.py                       # SQLAlchemy models & Geofence config
+│   │   ├── main.py                           # FastAPI entrypoint (middleware, CORS, router registration)
+│   │   ├── database.py                       # SQLAlchemy models, FK/WAL pragmas & migrations
+│   │   ├── auth/                             # bcrypt hashing, HS256 JWT handler & RBAC dependencies
+│   │   ├── app/
+│   │   │   ├── core/                         # config.py & logging_config.py (X-Request-ID)
+│   │   │   ├── schemas/                      # Centralized Pydantic request schemas
+│   │   │   ├── services/                     # geofence.py (Haversine GPS validation)
+│   │   │   └── routers/                      # 9 domain routers (auth, students, attendance, lms, etc.)
 │   │   ├── face_engine.py                    # OpenCV LBPH recognition & anti-spoofing engine
-│   │   ├── qr_engine.py                      # 30-second TTL dynamic QR & Haversine GPS verification
+│   │   ├── qr_engine.py                      # 30s TTL dynamic HMAC QR & replay guard
 │   │   ├── certificate_engine.py             # ReportLab PDF certificate & QR generator
 │   │   ├── ai_engine.py                      # Skill-job matcher & dual-engine chatbot
-│   │   ├── test_gps_attendance.py            # Real GPS geofencing automated test suite
-│   │   ├── test_face_enrollment_retrain.py   # Biometric enrollment & retraining test suite
-│   │   ├── run_tests.py                      # Unified test runner
-│   │   ├── coopsync.db                       # Active SQLite relational database
+│   │   ├── risk_engine.py                    # Scikit-learn RandomForest early-warning engine
+│   │   ├── alembic/                          # Alembic database migrations (head: 62885d60ea90)
+│   │   ├── tests/                            # Phase 5 unit & observability tests
+│   │   ├── test_security_auth.py             # Phase 1 auth/RBAC security suite (16 tests)
+│   │   ├── test_lms_database_integration.py  # Phase 2 DB & LMS integration suite (12 tests)
+│   │   ├── test_student_risk_system.py       # AI risk engine suite (5 tests)
+│   │   ├── test_phase4_business_logic.py     # Phase 4 isolated E2E business logic suite (6 tests)
+│   │   ├── test_gps_attendance.py            # Real GPS geofencing suite (14 checks)
+│   │   ├── test_face_enrollment_retrain.py   # Biometric enrollment & retraining suite
 │   │   ├── requirements.txt                  # Python backend dependencies
-│   │   ├── Dockerfile                        # Backend container specification
+│   │   ├── Dockerfile                        # Non-root backend container specification
 │   │   └── certificates/                     # Generated PDF certificate storage
 │   │
 │   ├── frontend/
@@ -243,7 +254,9 @@ face-recognition-system/
 ├── main.py                                   # Legacy desktop Tkinter main hub
 ├── server.py                                 # Root FastAPI server adapter
 ├── start_coopsync.bat                        # 1-Click Windows Production Launcher
-├── PROGRESS.md                               # Granular feature completion checklist
+├── FLOWCHART.md                              # Complete project workflow & Mermaid diagrams
+├── CoopSyncAI/ARCHITECTURE.md                # Modular backend/frontend architecture guide
+├── CoopSyncAI/PROGRESS.md                    # Phase 1-6 progress & audit status tracker
 └── README.md                                 # Comprehensive project documentation
 ```
 

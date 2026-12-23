@@ -13,36 +13,18 @@ cd /d "%~dp0"
 if not defined APP_ENV set "APP_ENV=development"
 
 :: ----------------------------------------------------------------------
-:: 1. Detect Python 3.11 Environment (Core API + Biometrics + ML deps)
-:: ----------------------------------------------------------------------
-set "PY_CMD="
-
-py -3.11 -c "import sys, bcrypt, jwt, sqlalchemy, fastapi, cv2, sklearn, reportlab, qrcode; sys.exit(0)" >nul 2>nul
-if %errorlevel% equ 0 (
-    set "PY_CMD=py -3.11"
-    goto :PYTHON_FOUND
+:: Prefer the project environment. Child processes inherit PATH and APP_ENV.
+setlocal
+if exist "%~dp0.venv\Scripts\python.exe" set "PATH=%~dp0.venv\Scripts;%PATH%"
+set "PY_CMD=python"
+python -c "import bcrypt, jwt, sqlalchemy, fastapi, cv2, sklearn, reportlab, qrcode, uvicorn; from cv2 import face" >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Install backend dependencies with the following commands:
+    echo python -m venv .venv
+    echo .venv\Scripts\python -m pip install -r CoopSyncAI\backend\requirements.txt
+    pause
+    exit /b 1
 )
-
-py -3 -c "import sys, bcrypt, jwt, sqlalchemy, fastapi, cv2, sklearn, reportlab, qrcode; sys.exit(0)" >nul 2>nul
-if %errorlevel% equ 0 (
-    set "PY_CMD=py -3"
-    goto :PYTHON_FOUND
-)
-
-python -c "import sys, bcrypt, jwt, sqlalchemy, fastapi, cv2, sklearn, reportlab, qrcode; sys.exit(0)" >nul 2>nul
-if %errorlevel% equ 0 (
-    set "PY_CMD=python"
-    goto :PYTHON_FOUND
-)
-
-where py >nul 2>nul
-if %errorlevel% equ 0 (
-    set "PY_CMD=py -3.11"
-) else (
-    set "PY_CMD=python"
-)
-
-:PYTHON_FOUND
 echo [OK] Selected Python Environment: %PY_CMD% (APP_ENV=%APP_ENV%)
 
 :: ----------------------------------------------------------------------
@@ -68,11 +50,11 @@ if %errorlevel% neq 0 (
 :: ----------------------------------------------------------------------
 echo.
 echo [1/3] Starting FastAPI Backend on http://127.0.0.1:8000 ...
-start "CoopSync Backend (FastAPI)" cmd /k "cd /d ""%~dp0CoopSyncAI\backend"" && set APP_ENV=%APP_ENV% && %PY_CMD% -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
+start "CoopSync Backend (FastAPI)" cmd /k "cd /d ""%~dp0CoopSyncAI\backend"" && %PY_CMD% -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
 
 echo [*] Waiting for Backend /api/health to become ready...
-%PY_CMD% -c "import time, urllib.request; [time.sleep(1) if i else None for i in range(15) if not (lambda: (urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).status == 200))()]" 2>nul
-ping 127.0.0.1 -n 3 >nul
+call :wait_ready http://127.0.0.1:8000/api/health
+if errorlevel 1 exit /b 1
 
 :: ----------------------------------------------------------------------
 :: 4. Start React Vite Frontend (Port 5173)
@@ -83,9 +65,10 @@ if not exist "CoopSyncAI\frontend\node_modules" (
     echo [*] Installing frontend npm packages first...
     cmd /c "npm --prefix CoopSyncAI\frontend install"
 )
-start "CoopSync Frontend (React Vite)" cmd /k "cd /d ""%~dp0CoopSyncAI\frontend"" && npm run dev"
+start "CoopSync Frontend (React Vite)" cmd /k "cd /d ""%~dp0CoopSyncAI\frontend"" && npm run dev -- --strictPort"
 
-ping 127.0.0.1 -n 4 >nul
+call :wait_ready http://localhost:5173
+if errorlevel 1 exit /b 1
 
 :: ----------------------------------------------------------------------
 :: 5. Launch Browser
@@ -105,3 +88,13 @@ echo    - Architecture Guide: CoopSyncAI\ARCHITECTURE.md
 echo ======================================================================
 echo.
 pause
+exit /b 0
+
+:wait_ready
+for /l %%i in (1,1,45) do (
+    curl.exe --silent --fail --max-time 2 "%~1" >nul && exit /b 0
+    timeout /t 1 /nobreak >nul
+)
+echo [ERROR] %~1 did not respond. Check the server window.
+pause
+exit /b 1

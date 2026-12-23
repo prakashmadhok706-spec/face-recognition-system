@@ -88,19 +88,21 @@ def validate_student_gps(
         }
 
     max_acc = cfg.max_accuracy_threshold or 100.0
-    if accuracy is not None:
-        try:
-            acc_val = float(accuracy)
-            if acc_val > max_acc:
-                return {
-                    "valid": False,
-                    "error": f"GPS signal accuracy is too poor (±{acc_val:.1f}m > allowed ±{max_acc:.1f}m). Please enable High Accuracy GPS and move near an open window or outdoors.",
-                    "code": "POOR_ACCURACY",
-                    "accuracy": acc_val,
-                    "max_accuracy": max_acc,
-                }
-        except (ValueError, TypeError):
-            pass
+    try:
+        acc_val = float(accuracy)
+    except (ValueError, TypeError):
+        acc_val = 0.0
+    if not math.isfinite(acc_val) or acc_val <= 0:
+        return {"valid": False, "code": "INVALID_ACCURACY",
+                "error": "Location accuracy is unavailable. Request a fresh location."}
+    if acc_val > max_acc:
+        return {
+            "valid": False,
+            "error": f"Location accuracy is ±{acc_val:.1f} m. Required: ±{max_acc:.1f} m or better. Retry outdoors or use a GPS-enabled phone.",
+            "code": "POOR_ACCURACY",
+            "accuracy": acc_val,
+            "max_accuracy": max_acc,
+        }
 
     dist = calculate_haversine_distance(lat_f, lon_f, cfg.latitude, cfg.longitude)
     allowed_r = cfg.allowed_radius_meters or 50.0

@@ -1,21 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffectEvent, useState, useEffect } from 'react';
 import {
   AlertTriangle,
   ShieldAlert,
   CheckCircle2,
-  TrendingUp,
   TrendingDown,
-  User,
   Users,
   Search,
   Filter,
   RefreshCw,
-  Sliders,
   ChevronRight,
-  BookOpen,
   GraduationCap,
   Briefcase,
-  Award,
   Layers,
   Clock,
   Sparkles,
@@ -84,7 +79,7 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
   // Enterprise Overview State
   const [overview, setOverview] = useState<RiskOverviewData | null>(null);
   const [students, setStudents] = useState<StudentRiskRecord[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   // Filters State
@@ -96,7 +91,7 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
   // Detail & Explainability Modal
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [studentProfile, setStudentProfile] = useState<StudentRiskProfileResponse | null>(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(false);
+  const [, setIsLoadingProfile] = useState<boolean>(false);
 
   // Telemetry Modal
   const [showTelemetryModal, setShowTelemetryModal] = useState<boolean>(false);
@@ -112,13 +107,16 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
   const [followUpDate, setFollowUpDate] = useState<string>('');
   const [isSubmittingIntervention, setIsSubmittingIntervention] = useState<boolean>(false);
   const [feedbackSubmitted, setFeedbackSubmitted] = useState<string | null>(null);
+  const [feedbackError, setFeedbackError] = useState(false);
 
   // Load Data
+  const onLoadAllData = useEffectEvent(() => loadAllData());
+
   useEffect(() => {
-    loadAllData();
+    onLoadAllData();
   }, [isStudent, currentUser.student_id]);
 
-  const loadAllData = async () => {
+  async function loadAllData() {
     setIsLoading(true);
     try {
       if (isStudent && currentUser.student_id) {
@@ -162,6 +160,7 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
     setSelectedStudentId(studentId);
     setIsLoadingProfile(true);
     setFeedbackSubmitted(null);
+    setFeedbackError(false);
     try {
       const prof = await fetchStudentRiskProfile(studentId);
       if (prof.success) {
@@ -265,17 +264,18 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
   ) => {
     if (!studentProfile) return;
     try {
-      await submitPredictionFeedbackApi({
-        prediction_id: studentProfile.student.id,
+      const result = await submitPredictionFeedbackApi({
+        prediction_id: studentProfile.risk_profile.prediction_id,
         user_id: studentProfile.student.id,
         reviewer_name: currentUser.name || 'Educator',
         reviewer_role: currentUser.role,
         actual_risk_status: actualStatus,
         comments: `Feedback submitted via Early Warning System UI by ${currentUser.name}`
       });
-      setFeedbackSubmitted(actualStatus);
-    } catch (err) {
-      console.error('Error submitting feedback:', err);
+      setFeedbackError(!result?.success);
+      if (result?.success) setFeedbackSubmitted(actualStatus);
+    } catch {
+      setFeedbackError(true);
     }
   };
 
@@ -1543,6 +1543,7 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
                 <span style={{ fontSize: '0.82rem', color: '#f8fafc', marginLeft: '6px' }}>Was this risk prediction accurate?</span>
               </div>
 
+              {feedbackError && <span role="alert">Feedback was not saved. Please reload the profile and retry.</span>}
               {feedbackSubmitted ? (
                 <span className="badge badge-emerald">
                   <Check size={12} /> Feedback Logged ({feedbackSubmitted})

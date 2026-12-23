@@ -37,7 +37,7 @@ function renderMarkdown(text: string) {
     if (line.trim() === '---') return <hr key={li} style={{ border: 'none', borderTop: '1px solid rgba(255,255,255,0.1)', margin: '8px 0' }} />;
 
     // Unordered list item
-    const bulletMatch = line.match(/^(\s*)[•\-\*]\s+(.*)/);
+    const bulletMatch = line.match(/^(\s*)[•\-*]\s+(.*)/);
     if (bulletMatch) {
       return (
         <div key={li} style={{ display: 'flex', gap: '8px', marginBottom: '2px', paddingLeft: `${bulletMatch[1].length * 8}px` }}>
@@ -145,7 +145,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ currentUser }) => {
     if (!textToSend.trim() || isTyping) return;
 
     const userMsg: Message = {
-      id: String(Date.now()),
+      id: crypto.randomUUID(),
       sender: 'user',
       text: textToSend,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -158,7 +158,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ currentUser }) => {
       const res = await sendAIChat(textToSend, currentUser.id);
       if (res && res.reply) {
         const aiMsg: Message = {
-          id: String(Date.now() + 1),
+          id: crypto.randomUUID(),
           sender: 'ai',
           text: res.reply,
           suggestions: res.suggestions || [],
@@ -170,7 +170,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ currentUser }) => {
         setMessages((prev) => [
           ...prev,
           {
-            id: String(Date.now() + 1),
+            id: crypto.randomUUID(),
             sender: 'ai',
             text: res?.detail || res?.message || 'Unable to process AI request.',
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -181,7 +181,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ currentUser }) => {
       setMessages((prev) => [
         ...prev,
         {
-          id: String(Date.now() + 1),
+          id: crypto.randomUUID(),
           sender: 'ai',
           text: "I couldn't reach the AI analysis service. Please ensure the backend (`python main.py`) is running on port 8000.",
           time: 'Now',
@@ -210,7 +210,7 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ currentUser }) => {
       setMessages((prev) => [
         ...prev,
         {
-          id: String(Date.now()),
+          id: crypto.randomUUID(),
           sender: 'ai',
           text: `🎉 **Cloud AI Connected!** Your **${result.active_provider_name || selectedProvider}** API key has been activated.\n\nYou can now ask me **any question** — science, coding, cooperative economics, or academic topics — and I'll answer using generative AI reasoning directly tailored to your ERP profile!`,
           suggestions: ['What is photosynthesis?', 'Explain machine learning in simple terms', 'How many attendance days do I have?'],

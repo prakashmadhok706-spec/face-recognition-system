@@ -1,3 +1,5 @@
+import type { CourseItem } from './types';
+
 // Configurable API base URL: uses VITE_API_URL in cloud/Docker builds, or local backend in Vite dev
 export const API_BASE =
   import.meta.env.VITE_API_URL ||
@@ -129,12 +131,16 @@ export async function fetchHealth() {
   }
 }
 
+async function readList(res: Response) {
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
+}
+
 export async function fetchStudents() {
   try {
     const res = await apiFetch(`${API_BASE}/students`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data) ? data : [];
+    return await readList(res);
   } catch {
     return [];
   }
@@ -143,20 +149,21 @@ export async function fetchStudents() {
 export async function fetchAdmins() {
   try {
     const res = await apiFetch(`${API_BASE}/admins`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data) ? data : [];
+    return await readList(res);
   } catch {
     return [];
   }
 }
 
 export async function recognizeFaceImage(
-  base64Image: string, 
+  base64Image: string | [string, string, string],
   studentId?: string,
-  gpsData?: { latitude?: number; longitude?: number; accuracy?: number; session_id?: string; device_info?: string }
+  gpsData?: { latitude?: number; longitude?: number; accuracy?: number; session_id?: string; device_info?: string },
+  signal?: AbortSignal
 ) {
-  const body: Record<string, any> = { image_base64: base64Image };
+  const body: Record<string, any> = Array.isArray(base64Image)
+    ? { image_base64: base64Image[0], additional_frames: base64Image.slice(1) }
+    : { image_base64: base64Image };
   if (studentId) body.student_id = studentId;
   if (gpsData) {
     if (gpsData.latitude !== undefined) body.latitude = gpsData.latitude;
@@ -165,24 +172,17 @@ export async function recognizeFaceImage(
     if (gpsData.session_id !== undefined) body.session_id = gpsData.session_id;
     if (gpsData.device_info !== undefined) body.device_info = gpsData.device_info;
   }
-  try {
-    const res = await apiFetch(`${API_BASE}/attendance/face-recognize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return await res.json();
-  } catch (err: any) {
-    if (API_BASE.startsWith('/')) {
-      const fallback = await fetch('http://127.0.0.1:8000/api/attendance/face-recognize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      return await fallback.json();
-    }
-    throw err;
+  const res = await apiFetch(`${API_BASE}/attendance/face-recognize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const result = await res.json();
+  if (!res.ok || typeof result?.success !== 'boolean') {
+    throw new Error(typeof result?.detail === 'string' ? result.detail : 'Attendance service unavailable.');
   }
+  return result;
 }
 
 export async function launchDesktopOpenCVCamera() {
@@ -256,8 +256,7 @@ export async function updateInstitutionConfig(configData: any, requesterRole: st
 export async function fetchAttendanceLogs(studentId?: string) {
   const url = studentId ? `${API_BASE}/attendance/logs?student_id=${encodeURIComponent(studentId)}` : `${API_BASE}/attendance/logs`;
   const res = await apiFetch(url);
-  if (!res.ok) return [];
-  return await res.json();
+  return readList(res);
 }
 
 export async function syncOfflineAttendance(records: any[]) {
@@ -306,9 +305,29 @@ export async function deleteAttendanceApi(attId: number) {
   }
 }
 
-export async function fetchCourses() {
+function courseRequestError(status: number) {
+  if (status === 401) return 'Your session has expired. Sign in again to access courses.';
+  if (status === 403) return 'Your account does not have permission to access these courses.';
+  return 'Could not load courses. Please try again.';
+}
+
+export async function fetchCourses(): Promise<CourseItem[]> {
   const res = await apiFetch(`${API_BASE}/courses`);
-  return await res.json();
+  if (!res.ok) throw new Error(courseRequestError(res.status));
+  const data = await safeJson(res);
+  if (!Array.isArray(data)) throw new Error('The server returned an invalid course list.');
+  return data.map(course => {
+    if (!Number.isInteger(course?.id) || typeof course.title !== 'string') {
+      throw new Error('The server returned an invalid course record.');
+    }
+    return {
+      ...course,
+      category: String(course.category ?? ''),
+      description: String(course.description ?? ''),
+      trainer_name: String(course.trainer_name ?? ''),
+      youtube_url: String(course.youtube_url ?? ''),
+    };
+  });
 }
 
 export async function createCourse(courseData: any) {
@@ -325,8 +344,7 @@ export async function fetchCertificates(studentName?: string) {
     ? `${API_BASE}/certificates?student_name=${encodeURIComponent(studentName)}` 
     : `${API_BASE}/certificates`;
   const res = await apiFetch(url);
-  if (!res.ok) return [];
-  return await res.json();
+  return readList(res);
 }
 
 export async function downloadCertificatePdfApi(certNo: string) {
@@ -357,8 +375,7 @@ export async function generateCertificate(studentName: string, courseTitle: stri
 
 export async function fetchJobs(userId: number = 1) {
   const res = await apiFetch(`${API_BASE}/jobs?user_id=${userId}`);
-  if (!res.ok) return [];
-  return await res.json();
+  return readList(res);
 }
 
 export async function createJobApi(jobData: any) {
@@ -389,8 +406,7 @@ export async function applyJob(jobId: number, userId: number, note?: string) {
 export async function fetchJobApplicationsApi(jobId?: number) {
   const url = jobId !== undefined ? `${API_BASE}/jobs/applications?job_id=${jobId}` : `${API_BASE}/jobs/applications`;
   const res = await apiFetch(url);
-  if (!res.ok) return [];
-  return await res.json();
+  return readList(res);
 }
 
 export async function updateJobApplicationStatusApi(appId: number, status: string, note?: string) {
@@ -660,8 +676,8 @@ export async function fetchRiskStudents(filters?: {
 
     const qs = params.toString() ? `?${params.toString()}` : '';
     const res = await apiFetch(`${API_BASE}/risk/students${qs}`);
-    return await safeJson(res);
-  } catch (err: any) {
+    return await readList(res);
+  } catch {
     return [];
   }
 }
@@ -701,8 +717,8 @@ export async function fetchInterventions(filters?: { student_id?: string; status
 
     const qs = params.toString() ? `?${params.toString()}` : '';
     const res = await apiFetch(`${API_BASE}/risk/interventions${qs}`);
-    return await safeJson(res);
-  } catch (err: any) {
+    return await readList(res);
+  } catch {
     return [];
   }
 }
@@ -834,8 +850,8 @@ export async function enrollCourseApi(courseId: number) {
 export async function fetchMyEnrollmentsApi() {
   try {
     const res = await apiFetch(`${API_BASE}/students/me/enrollments`);
-    return await safeJson(res);
-  } catch (err: any) {
+    return await readList(res);
+  } catch {
     return [];
   }
 }
@@ -882,7 +898,7 @@ export async function fetchMyLearningProgressApi() {
   try {
     const res = await apiFetch(`${API_BASE}/students/me/learning-progress`);
     return await safeJson(res);
-  } catch (err: any) {
+  } catch {
     return null;
   }
 }
@@ -891,7 +907,7 @@ export async function verifyCertificateApi(certId: string) {
   try {
     const res = await fetch(`${API_BASE}/certificates/verify/${encodeURIComponent(certId)}`);
     return await safeJson(res);
-  } catch (err: any) {
+  } catch {
     return { valid: false, status: 'Verification request failed' };
   }
 }

@@ -305,6 +305,7 @@ export interface StudentRiskProfileResponse {
     avatar: string;
   };
   risk_profile: {
+    prediction_id: number;
     risk_score: number;
     risk_level: 'Low Risk' | 'Medium Risk' | 'High Risk';
     component_risks: ComponentRisks;

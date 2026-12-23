@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffectEvent, useState, useEffect } from 'react';
 import {
   Briefcase,
   MapPin,
@@ -48,11 +48,13 @@ export const EmploymentView: React.FC<EmploymentViewProps> = ({ currentUser }) =
     currentUser.role === 'admin' ||
     currentUser.role === 'ncct_admin';
 
+  const onLoadData = useEffectEvent(() => loadData());
+
   useEffect(() => {
-    loadData();
+    onLoadData();
   }, [currentUser.id, currentUser.role]);
 
-  const loadData = async () => {
+  async function loadData() {
     try {
       const [jobsRes, appsRes] = await Promise.all([
         fetchJobs(currentUser.id),

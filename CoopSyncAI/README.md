@@ -43,12 +43,12 @@ start_coopsync.bat
 
 ### Manual Development Mode
 ```bash
-# Terminal 1 - FastAPI Backend
-cd backend
-python main.py
+# Terminal 1 - FastAPI Backend (modular app/routers/*)
+cd CoopSyncAI/backend
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 
 # Terminal 2 - React Vite Frontend
-cd frontend
+cd CoopSyncAI/frontend
 npm run dev
 ```
 
@@ -56,16 +56,32 @@ npm run dev
 - **Backend API Docs (Swagger):** `http://127.0.0.1:8000/docs`
 - **Backend API Docs (ReDoc):** `http://127.0.0.1:8000/redoc`
 
-### Automated Verification Test Suite
+### Automated Verification Test Suites
 ```bash
-cd backend
-python run_tests.py
+# Backend
+cd CoopSyncAI/backend
+python -m ruff check . --select E9,F63,F7,F82
+python test_security_auth.py
+python test_lms_database_integration.py
+python test_student_risk_system.py
+python test_gps_attendance.py
+python test_face_enrollment_retrain.py
+python test_phase4_business_logic.py
+python tests/test_phase5_unit_and_coverage.py
+
+# Frontend
+cd CoopSyncAI/frontend
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
 ```
-*(Runs full test suite: Haversine distance calculations, institution config RBAC, real GPS verification scenarios, duplicate prevention, and biometric web retraining)*.
 
----
-
-For complete system design, architecture diagrams, and detailed documentation, refer to the [Root README.md](../README.md).
+For full workflow diagrams, modular architecture, and progress status, see:
+- [FLOWCHART.md](../FLOWCHART.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [PROGRESS.md](PROGRESS.md)
+- [Root README.md](../README.md)
 
 ---
 

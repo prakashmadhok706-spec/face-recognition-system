@@ -1,28 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffectEvent, useState, useEffect } from 'react';
 import { 
   BookOpen, 
   Plus, 
   Users, 
   Clock, 
   PlayCircle, 
-  CheckCircle, 
-  FileText, 
   Sparkles,
   Search,
-  Filter,
   GraduationCap,
   Layers,
-  Award,
-  ChevronRight,
   X,
-  Cpu,
-  ShieldCheck,
   CheckCircle2,
   ExternalLink,
   Play,
-  Image as ImageIcon
 } from 'lucide-react';
-import { fetchCourses, createCourse, generateCertificate, updateStudentApi, enrollCourseApi, fetchMyEnrollmentsApi, fetchCourseProgressApi, updateModuleProgressApi } from '../api';
+import { fetchCourses, createCourse, enrollCourseApi, fetchMyEnrollmentsApi, } from '../api';
 import { CourseItem, UserProfile } from '../types';
 import confetti from 'canvas-confetti';
 
@@ -38,6 +30,8 @@ interface CoursesViewProps {
 }
 
 export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
+  const [courseError, setCourseError] = useState<string | null>(null);
+  const [loadingCourses, setLoadingCourses] = useState(true);
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -46,7 +40,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
   const [showModal, setShowModal] = useState<boolean>(false);
   const [newTitle, setNewTitle] = useState<string>('');
   const [newCategory, setNewCategory] = useState<string>('Computer Engineering (Core)');
-  const [newTrainer, setNewTrainer] = useState<string>(currentUser.name);
+  const [newTrainer] = useState<string>(currentUser.name);
   const [newDuration, setNewDuration] = useState<string>('8 Weeks');
   const [newDesc, setNewDesc] = useState<string>('');
   const [newYtUrl, setNewYtUrl] = useState<string>('');
@@ -65,35 +59,13 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
     return vidId ? `https://img.youtube.com/vi/${vidId}/hqdefault.jpg` : null;
   };
 
-  // Map course title and category to technical competencies/skills
-  const getSkillsForCourse = (course: CourseItem): string[] => {
-    const t = (course.title || '').toLowerCase();
-    const c = (course.category || '').toLowerCase();
-    if (t.includes('data structures') || t.includes('dsa')) return ['Data Structures', 'Algorithms', 'C++'];
-    if (t.includes('operating systems') || t.includes('os')) return ['Operating Systems', 'Linux Kernel', 'C'];
-    if (t.includes('database') || t.includes('dbms') || t.includes('sql')) return ['PostgreSQL', 'SQL', 'Database Design'];
-    if (t.includes('network')) return ['Computer Networks', 'TCP/IP', 'Sockets'];
-    if (t.includes('artificial intelligence') || t.includes('deep learning') || t.includes('computer vision') || t.includes('face biometrics')) {
-      return ['OpenCV', 'PyTorch', 'Computer Vision', 'Deep Learning'];
-    }
-    if (t.includes('full-stack') || t.includes('software engineering') || t.includes('web')) {
-      return ['React', 'TypeScript', 'FastAPI', 'REST APIs'];
-    }
-    if (t.includes('cybersecurity') || t.includes('cryptography')) return ['Cybersecurity', 'Cryptography', 'Network Security'];
-    if (t.includes('cloud') || t.includes('devops')) return ['AWS Cloud', 'Docker', 'CI/CD'];
-    if (c.includes('ai') || c.includes('vision')) return ['OpenCV', 'Machine Learning', 'Python'];
-    if (c.includes('software')) return ['Software Engineering', 'System Design', 'Git'];
-    return ['Python', 'Software Engineering'];
-  };
-
   // Course Syllabus / Modules Modal State
   const [activeCourseModal, setActiveCourseModal] = useState<CourseItem | null>(null);
   
   // Authoritative LMS Enrollment State from Backend API
   const [enrolledCourses, setEnrolledCourses] = useState<number[]>([]);
-  const [activeCourseProgress, setActiveCourseProgress] = useState<any>(null);
 
-  const loadEnrollments = async () => {
+  async function loadEnrollments() {
     try {
       const res = await fetchMyEnrollmentsApi();
       if (Array.isArray(res)) {
@@ -105,20 +77,31 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
     }
   };
 
+  const onLoadCourses = useEffectEvent(() => loadCourses());
+
+
   useEffect(() => {
-    loadEnrollments();
+    let active = true;
+    fetchMyEnrollmentsApi().then(items => {
+      if (active && Array.isArray(items)) setEnrolledCourses(items.map(item => item.course_id));
+    }).catch(error => console.error('Failed to load enrollments:', error));
+    return () => { active = false; };
   }, [currentUser.student_id]);
 
   useEffect(() => {
-    loadCourses();
+    onLoadCourses();
   }, []);
 
-  const loadCourses = async () => {
+  async function loadCourses() {
     try {
       const res = await fetchCourses();
       setCourses(res);
+      setCourseError(null);
     } catch (e) {
-      console.error(e);
+      setCourseError(e instanceof Error && !(e instanceof TypeError)
+        ? e.message : 'Could not reach the course server. Check your connection.');
+    } finally {
+      setLoadingCourses(false);
     }
   };
 
@@ -165,55 +148,6 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
     }
   };
 
-  useEffect(() => {
-    if (activeCourseModal && enrolledCourses.includes(activeCourseModal.id)) {
-      fetchCourseProgressApi(activeCourseModal.id)
-        .then(res => setActiveCourseProgress(res))
-        .catch(err => console.warn('Failed to load progress:', err));
-    } else {
-      setActiveCourseProgress(null);
-    }
-  }, [activeCourseModal, enrolledCourses]);
-
-  const handleToggleModuleComplete = async (courseId: number, moduleId: number, currentCompleted: boolean) => {
-    try {
-      const res = await updateModuleProgressApi(courseId, moduleId, { is_completed: !currentCompleted, time_spent_minutes: 20 });
-      if (res && res.success) {
-        const updated = await fetchCourseProgressApi(courseId);
-        setActiveCourseProgress(updated);
-        await loadEnrollments();
-        if (res.progress_percentage >= 100) {
-          const awarded: string[] = Array.isArray(res.awarded_skills) ? res.awarded_skills : [];
-          if (awarded.length > 0) {
-            const currentSkillsArr = currentUser.skills
-              ? currentUser.skills.split(',').map(s => s.trim()).filter(Boolean)
-              : [];
-            currentUser.skills = Array.from(new Set([...currentSkillsArr, ...awarded])).join(', ');
-            setEnrollToast(`🎓 100% Completed! Verified skills awarded: ${awarded.join(', ')}. You can now claim your certificate.`);
-            setTimeout(() => setEnrollToast(null), 7000);
-          }
-          confetti({ particleCount: 100, spread: 90, origin: { y: 0.5 } });
-        }
-      }
-    } catch (err) {
-      console.error('Module update error:', err);
-    }
-  };
-
-  const handleClaimCertificate = async (courseTitle: string) => {
-    try {
-      const res = await generateCertificate(currentUser.name, courseTitle);
-      if (res && res.success) {
-        setEnrollToast(`🎓 Authentic Digital Certificate Issued! Available under your verified credentials.`);
-        setTimeout(() => setEnrollToast(null), 6000);
-        confetti({ particleCount: 120, spread: 100, origin: { y: 0.4 } });
-      } else {
-        alert(res?.detail || res?.message || 'Could not claim certificate.');
-      }
-    } catch (err: any) {
-      alert(err.message || 'Error claiming certificate.');
-    }
-  };
 
   // YouTube Mapping and Redirect Resolver
   const getCourseYouTubeUrl = (course: CourseItem): string => {
@@ -381,6 +315,16 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {courseError && (
+        <div role="alert" className="glass-panel" style={{ padding: 16 }}>
+          {courseError}{' '}
+          <button type="button" className="btn-primary" disabled={loadingCourses}
+            onClick={() => { setLoadingCourses(true); void loadCourses(); }}>
+            Retry courses
+          </button>
+        </div>
+      )}
+      {loadingCourses && <p role="status">Loading courses...</p>}
       {/* Banner */}
       <div className="glass-panel" style={{
         padding: '24px',
@@ -561,7 +505,9 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
                   src={course.thumbnail || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600'}
                   alt={course.title}
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600';
+                    if (!e.currentTarget.src.endsWith('/course-placeholder.svg')) {
+                      e.currentTarget.src = '/course-placeholder.svg';
+                    }
                   }}
                   style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s ease' }}
                 />
@@ -729,7 +675,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
         })}
       </div>
 
-      {filteredCourses.length === 0 && (
+      {!loadingCourses && !courseError && filteredCourses.length === 0 && (
         <div style={{
           textAlign: 'center',
           padding: '60px 20px',
@@ -1171,7 +1117,9 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
                       src={newThumbnail || getYouTubeThumbnail(newYtUrl) || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=500'}
                       alt="Thumbnail Preview"
                       onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=500';
+                        if (!e.currentTarget.src.endsWith('/course-placeholder.svg')) {
+                          e.currentTarget.src = '/course-placeholder.svg';
+                        }
                       }}
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />

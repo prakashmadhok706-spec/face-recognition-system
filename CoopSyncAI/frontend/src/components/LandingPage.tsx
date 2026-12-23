@@ -27,7 +27,6 @@ interface LandingPageProps {
 type PortalType = 'admin' | 'student';
 
 export const LandingPage: React.FC<LandingPageProps> = ({
-  allUsers,
   isOnline,
   onLoginSuccess,
 }) => {
@@ -46,17 +45,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [signupStudentId, setSignupStudentId] = useState('');
   const [signupRole, setSignupRole] = useState<'student' | 'admin' | 'trainer'>('student');
 
-  // Filter available accounts by portal for quick demo selection
-  const adminUsers = allUsers.filter(u => 
-    u.role === 'admin' || 
-    u.role === 'ncct_admin' || 
-    u.role === 'institution_admin' || 
-    u.role === 'trainer'
-  );
-
-  const studentUsers = allUsers.filter(u => 
-    u.role === 'student'
-  );
 
   const handleOpenLogin = (portal: PortalType) => {
     setSelectedPortal(portal);

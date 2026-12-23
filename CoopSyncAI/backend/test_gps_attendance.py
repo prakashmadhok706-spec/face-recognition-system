@@ -13,62 +13,42 @@ Covers all requirements from Requirement 15:
 9. Offline attendance GPS revalidation
 """
 
-import math
-import sys
 import os
-import time
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 
-if hasattr(sys.stdout, 'reconfigure'):
-    sys.stdout.reconfigure(encoding='utf-8')
 
-try:
+def test_gps_suite():
+    """Run in a separate process so the database is selected before importing main."""
+    subprocess.run([sys.executable, __file__], check=True)
+
+
+def setup_client(db_path):
     from fastapi.testclient import TestClient
     from main import app
-    client = TestClient(app)
-    USE_TEST_CLIENT = True
-except Exception:
-    import requests
-    USE_TEST_CLIENT = False
-    BASE_URL = "http://localhost:8000"
+    from auth.jwt_handler import create_access_token
+    from database import SessionLocal, User, engine
 
-from auth.jwt_handler import create_access_token
-from database import SessionLocal, User
+    if not engine.url.database or Path(engine.url.database).resolve() != Path(db_path).resolve():
+        raise RuntimeError("GPS tests require an isolated database")
 
-_db = SessionLocal()
-try:
-    _admin_u = _db.query(User).filter(User.role.in_(["admin", "ncct_admin"])).first()
-    _student_u = _db.query(User).filter(User.role == "student").first()
-    _admin_token = create_access_token(_admin_u.id if _admin_u else 1, "admin", _admin_u.email if _admin_u else "admin@coopsync.edu")
-    _student_token = create_access_token(_student_u.id if _student_u else 2, "student", _student_u.email if _student_u else "student@coopsync.edu")
-finally:
-    _db.close()
+    def headers(user):
+        token = create_access_token(user.id, user.role, user.email)
+        return {"Authorization": f"Bearer {token}"}
 
-ADMIN_HEADERS = {"Authorization": f"Bearer {_admin_token}"}
-STUDENT_HEADERS = {"Authorization": f"Bearer {_student_token}"}
+    with SessionLocal() as db:
+        for sid, name in [("303", "GPS Test"), ("112", "Ranjan"), ("111", "Muskan")]:
+            if not db.query(User).filter_by(student_id=sid).first():
+                db.add(User(student_id=sid, name=name, email=f"gps-{sid}@example.test",
+                            role="student", password_hash="!"))
+        admin = User(name="GPS Admin", email="gps-admin@example.test", role="admin", password_hash="!")
+        db.add(admin)
+        db.commit()
+        student = db.query(User).filter_by(student_id="303").one()
+        return TestClient(app), headers(admin), headers(student)
 
-class ApiWrapper:
-    def get(self, path, **kwargs):
-        if USE_TEST_CLIENT:
-            url = path if path.startswith("/api") else f"/api{path}"
-            return client.get(url, **kwargs)
-        else:
-            return requests.get(f"{BASE_URL}{path}", **kwargs)
-
-    def post(self, path, **kwargs):
-        if USE_TEST_CLIENT:
-            url = path if path.startswith("/api") else f"/api{path}"
-            return client.post(url, **kwargs)
-        else:
-            return requests.post(f"{BASE_URL}{path}", **kwargs)
-
-    def put(self, path, **kwargs):
-        if USE_TEST_CLIENT:
-            url = path if path.startswith("/api") else f"/api{path}"
-            return client.put(url, **kwargs)
-        else:
-            return requests.put(f"{BASE_URL}{path}", **kwargs)
-
-api = ApiWrapper()
 
 def log_test(name, passed, detail=""):
     badge = "[PASS]" if passed else "[FAIL]"
@@ -76,7 +56,7 @@ def log_test(name, passed, detail=""):
     if not passed:
         raise AssertionError(f"Test Failed: {name} - {detail}")
 
-def test_haversine_formula():
+def check_haversine_formula():
     """Unit test for Haversine mathematical calculation"""
     from main import calculate_haversine_distance
     # Distance between New Delhi (28.6139, 77.2090) and Connaught Place (28.6315, 77.2167)
@@ -85,7 +65,7 @@ def test_haversine_formula():
     passed = 1900 <= dist <= 2200
     log_test("Haversine Distance Accuracy", passed, f"Calculated distance: {dist}m")
 
-def test_institution_config_api():
+def check_institution_config_api():
     """Test fetching and updating institution config with RBAC"""
     # 1. Fetch current config
     res = api.get("/api/institution/config")
@@ -119,7 +99,7 @@ def test_institution_config_api():
     passed_auth = res_auth.status_code == 200 and res_auth.json().get("success")
     log_test("Authorized Config Update (Admin Role)", passed_auth, f"Updated: {res_auth.json().get('message')}")
 
-def test_gps_attendance_scenarios():
+def check_gps_attendance_scenarios():
     """Test attendance verification under different GPS conditions"""
     # First generate a live dynamic 30s QR session
     qr_res = api.post("/api/attendance/qr/generate", headers=ADMIN_HEADERS).json()
@@ -168,6 +148,10 @@ def test_gps_attendance_scenarios():
     passed3 = res3.get("success") is False and res3.get("code") == "POOR_ACCURACY"
     log_test("Reject Poor GPS Accuracy (>100m)", passed3, f"Accuracy: 145m, Error: {res3.get('error')}")
 
+    for accuracy in (None, 0, -1):
+        invalid = api.post("/api/attendance/qr/verify", json={**req_poor, "accuracy": accuracy}, headers=ADMIN_HEADERS)
+        log_test(f"Reject invalid accuracy {accuracy}", invalid.json().get("code") == "INVALID_ACCURACY")
+
     # --- Test 4: Outside Allowed Radius (> 50m) ---
     # Coordinates ~1.6km away
     req_outside = {
@@ -211,9 +195,8 @@ def test_gps_attendance_scenarios():
     passed6b = res6b.get("is_duplicate") is True and res6b.get("code") == "DUPLICATE_ATTENDANCE"
     log_test("Block Duplicate Attendance Across Entire Day (DB Level)", passed6b, f"Message: {res6b.get('message')}")
 
-def test_offline_gps_revalidation():
+def check_offline_gps_revalidation():
     """Test Requirement 14: Offline attendance cannot bypass GPS validation"""
-    # Student 4868448 (Ranjan)
     offline_payload = {
         "records": [
             {
@@ -243,12 +226,12 @@ def test_offline_gps_revalidation():
         ]
     }
 
-    res = api.post("/api/attendance/sync-offline", json=offline_payload).json()
+    res = api.post("/api/attendance/sync-offline", json=offline_payload, headers=ADMIN_HEADERS).json()
     passed = res.get("success") is True and res.get("synced_count") == 1 and res.get("flagged_count") == 1
     log_test("Offline Attendance GPS Revalidation (Requirement 14)", passed, 
              f"Synced: {res.get('synced_count')}, Flagged (Outside Geofence): {res.get('flagged_count')}")
 
-def test_attendance_logs_telemetry():
+def check_attendance_logs_telemetry():
     """Verify that GPS telemetry (lat, lon, distance, geofence_status) is in attendance logs"""
     res = api.get("/api/attendance/logs", headers=ADMIN_HEADERS).json()
     passed = False
@@ -265,14 +248,19 @@ def run_all():
     print("\n=======================================================")
     print(" 🚀 RUNNING COOPSYNC AI REAL GPS VERIFICATION TEST SUITE ")
     print("=======================================================\n")
-    test_haversine_formula()
-    test_institution_config_api()
-    test_gps_attendance_scenarios()
-    test_offline_gps_revalidation()
-    test_attendance_logs_telemetry()
+    check_haversine_formula()
+    check_institution_config_api()
+    check_gps_attendance_scenarios()
+    check_offline_gps_revalidation()
+    check_attendance_logs_telemetry()
     print("\n=======================================================")
     print(" ✅ ALL GPS ATTENDANCE TESTS PASSED SUCCESSFULLY! ")
     print("=======================================================\n")
 
 if __name__ == "__main__":
-    run_all()
+    sys.stdout.reconfigure(encoding="utf-8")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
+        db_path = Path(directory, "gps.db").as_posix()
+        os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
+        api, ADMIN_HEADERS, STUDENT_HEADERS = setup_client(db_path)
+        run_all()

@@ -1,19 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffectEvent, useState, useEffect } from 'react';
 import { 
   ClipboardCheck, 
   Search, 
-  Filter, 
-  Calendar, 
-  User, 
-  Clock, 
   CheckCircle2, 
-  AlertCircle, 
   Edit3, 
   Trash2, 
   Plus, 
   Save, 
   X, 
-  Sparkles, 
   Camera, 
   QrCode, 
   ShieldCheck, 
@@ -22,8 +16,6 @@ import {
   Loader2,
   AlertTriangle,
   MapPin,
-  Navigation,
-  Crosshair
 } from 'lucide-react';
 import { 
   fetchAttendanceLogs, 
@@ -44,7 +36,7 @@ interface AttendanceManagerViewProps {
 export const AttendanceManagerView: React.FC<AttendanceManagerViewProps> = ({ currentUser }) => {
   const [logs, setLogs] = useState<AttendanceRecord[]>([]);
   const [studentsList, setStudentsList] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [methodFilter, setMethodFilter] = useState<string>('all');
@@ -64,7 +56,7 @@ export const AttendanceManagerView: React.FC<AttendanceManagerViewProps> = ({ cu
   const [manualDate, setManualDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [manualTime, setManualTime] = useState<string>(new Date().toTimeString().slice(0, 8));
   const [manualStatus, setManualStatus] = useState<string>('Present');
-  const [manualMethod, setManualMethod] = useState<string>('Manual Override (Admin)');
+  const [manualMethod] = useState<string>('Manual Override (Admin)');
   const [manualReason, setManualReason] = useState<string>('Verified in person by Institutional Admin');
   const [isSubmittingManual, setIsSubmittingManual] = useState<boolean>(false);
   const [alertMsg, setAlertMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -83,11 +75,13 @@ export const AttendanceManagerView: React.FC<AttendanceManagerViewProps> = ({ cu
   const [geofenceEnforce, setGeofenceEnforce] = useState<boolean>(true);
   const [isSavingGeofence, setIsSavingGeofence] = useState<boolean>(false);
 
+  const onLoadData = useEffectEvent(() => loadData());
+
   useEffect(() => {
-    loadData();
+    onLoadData();
   }, []);
 
-  const loadData = async () => {
+  async function loadData() {
     setIsLoading(true);
     try {
       const [fetchedLogs, fetchedStudents, fetchedConfig] = await Promise.all([

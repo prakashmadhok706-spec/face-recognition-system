@@ -13,7 +13,6 @@ import {
   RefreshCw,
   UserCheck,
   Calendar,
-  Cpu,
   LogOut,
   ClipboardCheck,
   AlertTriangle

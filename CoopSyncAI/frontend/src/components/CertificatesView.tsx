@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffectEvent, useState, useEffect } from 'react';
 import { 
   Award, 
   Download, 
   ShieldCheck, 
-  ExternalLink, 
   QrCode, 
   Sparkles, 
   CheckCircle2, 
@@ -24,11 +23,13 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ currentUser 
   const [certActionError, setCertActionError] = useState<string | null>(null);
 
   // Load certificates filtered for the current student whenever the user changes
+  const onLoadCertificates = useEffectEvent(() => loadCertificates());
+
   useEffect(() => {
-    loadCertificates();
+    onLoadCertificates();
   }, [currentUser.name]);
 
-  const loadCertificates = async () => {
+  async function loadCertificates() {
     try {
       const res = await fetchCertificates(currentUser.name);
       if (Array.isArray(res)) setCertificates(res);

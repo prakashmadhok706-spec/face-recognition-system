@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffectEvent, useState, useRef, useEffect } from 'react';
 import { 
   Camera, 
   ShieldCheck, 
@@ -8,14 +8,11 @@ import {
   ExternalLink, 
   Upload, 
   Sparkles, 
-  User, 
   Clock, 
   ShieldAlert,
-  Play,
   Database,
-  Trash2
 } from 'lucide-react';
-import { recognizeFaceImage, launchDesktopOpenCVCamera, fetchAttendanceLogs, trainModelApi, clearAttendanceLogsApi, fetchStudents } from '../api';
+import { recognizeFaceImage, launchDesktopOpenCVCamera, fetchAttendanceLogs, trainModelApi, fetchStudents } from '../api';
 import { AttendanceRecord, UserProfile } from '../types';
 import { WebFaceEnrollmentModal } from './WebFaceEnrollmentModal';
 import confetti from 'canvas-confetti';
@@ -33,13 +30,16 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [streamActive, setStreamActive] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const canManage = ['admin', 'ncct_admin', 'trainer'].includes(currentUser.role);
+  const [continuous, setContinuous] = useState(false);
+  const [sessionCount, setSessionCount] = useState(0);
+  const [scanStatus, setScanStatus] = useState('');
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [recognitionResult, setRecognitionResult] = useState<any | null>(null);
   const [recentLogs, setRecentLogs] = useState<AttendanceRecord[]>([]);
   const [desktopLaunchMessage, setDesktopLaunchMessage] = useState<string | null>(null);
   const [antiSpoofScore, setAntiSpoofScore] = useState<number | null>(null);
   const [isSimulated, setIsSimulated] = useState<boolean>(false);
-  const [backendOnline, setBackendOnline] = useState<boolean>(true);
 
   // train.py Integrated State
   const [trainProgress, setTrainProgress] = useState<number>(0);
@@ -51,51 +51,23 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
   const [showWebEnrollModal, setShowWebEnrollModal] = useState<boolean>(false);
   const [studentsList, setStudentsList] = useState<any[]>([]);
 
+  const onStartCamera = useEffectEvent(() => startCamera());
+  const onStopCamera = useEffectEvent(() => stopCamera());
+  const onLoadLogs = useEffectEvent(() => loadLogs());
+
   useEffect(() => {
-    startCamera();
-    loadLogs();
+    onStartCamera();
+    onLoadLogs();
     fetchStudents().then(data => {
       if (Array.isArray(data)) setStudentsList(data);
     }).catch(() => {});
     return () => {
-      stopCamera();
+      onStopCamera();
     };
   }, []);
 
-  // --- Offline local simulation (used when backend is unreachable) ---
-  const simulateLocalRecognition = (studentId?: string, studentName?: string) => {
-    const today = new Date().toISOString().split('T')[0];
-    const timeNow = new Date().toLocaleTimeString('en-IN', { hour12: false });
-    const spoofScore = parseFloat((84 + Math.random() * 12).toFixed(1));
-    const confidence = parseFloat((91 + Math.random() * 7).toFixed(1));
-    const sid = studentId || currentUser?.student_id || '';
-    
-    const sInfo = {
-      name: studentName || currentUser?.name || 'Enrolled Student',
-      roll: currentUser?.roll_number || '',
-      dept: currentUser?.department || 'Cooperative Education',
-      sem: currentUser?.semester || '',
-    };
-    const finalName = studentName || sInfo.name;
-
-    return {
-      success: true,
-      is_duplicate: false,
-      student_id: sid,
-      student_name: finalName,
-      student: {
-        id: currentUser?.id || 1,
-        student_id: sid,
-        roll_number: sInfo.roll,
-        name: finalName,
-        department: sInfo.dept,
-        semester: sInfo.sem,
-      },
-      message: `Attendance recorded successfully via AI Face Recognition!`,
-      metrics: { confidence, liveness_verified: true, texture_score: spoofScore, bounding_box: true },
-      attendance: { date: today, time: timeNow },
-      offline_mode: true,
-    };
+  const reportScanFailure = () => {
+    setRecognitionResult({ success: false, error: 'Attendance could not be confirmed. Check the roster before retrying.' });
   };
 
   const handleTrainModel = async () => {
@@ -124,7 +96,7 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
 
 
 
-  const loadLogs = async () => {
+  async function loadLogs() {
     try {
       const logs = await fetchAttendanceLogs();
       setRecentLogs(logs.slice(0, 8));
@@ -133,13 +105,22 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
     }
   };
 
-  const startCamera = async () => {
+  const cameraStream = useRef<MediaStream | null>(null);
+  const requestId = useRef(0);
+  async function startCamera() {
+    const request = ++requestId.current;
     try {
       setCameraError(null);
       setIsSimulated(false);
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480, facingMode: 'user' }
       });
+      if (request !== requestId.current || !videoRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      cameraStream.current?.getTracks().forEach(track => track.stop());
+      cameraStream.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         try {
@@ -150,6 +131,7 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
       }
       setStreamActive(true);
     } catch (err: any) {
+      if (request !== requestId.current) return;
       console.warn('Webcam permission error:', err);
       // Auto-switch to high-fidelity AI Simulation Feed so user is NEVER blocked
       setStreamActive(true);
@@ -176,83 +158,122 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
     setCameraError(null);
   };
 
-  const stopCamera = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-    }
+  function stopCamera() {
+    requestId.current++;
+    cameraStream.current?.getTracks().forEach(track => track.stop());
+    cameraStream.current = null;
     setStreamActive(false);
     setIsSimulated(false);
   };
 
-  const captureAndRecognize = async () => {
-    if (!canvasRef.current) return;
-    setIsScanning(true);
-    setRecognitionResult(null);
-
+  async function scanCamera(signal?: AbortSignal) {
+    const video = videoRef.current;
     const canvas = canvasRef.current;
+    const stream = cameraStream.current;
+    if (!video || !canvas || !stream || isSimulated || !streamActive) {
+      throw new Error('A live webcam is required. Simulation cannot mark attendance.');
+    }
     canvas.width = 640;
     canvas.height = 480;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    if (streamActive && videoRef.current && videoRef.current.srcObject && !isSimulated) {
-      ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-    } else {
-      // Draw dynamic face sample for recognition
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, 640, 480);
-      ctx.fillStyle = '#f5d0a9';
-      ctx.beginPath();
-      ctx.ellipse(320, 240, 110, 140, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#222';
-      ctx.beginPath();
-      ctx.ellipse(320, 150, 115, 60, 0, Math.PI, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#333';
-      ctx.beginPath();
-      ctx.arc(280, 220, 12, 0, Math.PI * 2);
-      ctx.arc(360, 220, 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#c0392b';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(320, 290, 35, 0.1, Math.PI - 0.1);
-      ctx.stroke();
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = 'bold 16px sans-serif';
-      ctx.fillText('AI Biometric Test Stream (30 FPS)', 20, 35);
-    }
-
-    const base64Data = canvas.toDataURL('image/jpeg', 0.85);
-
-    try {
-      // Biometric scan must strictly identify who is in front of the camera (no hint)
-      const result = await recognizeFaceImage(base64Data);
-      setBackendOnline(true);
-      setRecognitionResult(result);
-      if (result.success) {
-        setAntiSpoofScore(result.metrics?.texture_score || 78.4);
-        if (!result.is_duplicate) {
-          confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
-        }
-        onAttendanceMarked();
-        loadLogs();
+    if (!ctx) throw new Error('Camera capture unavailable.');
+    const capture = async () => {
+      await new Promise(resolve => setTimeout(resolve, 160));
+      signal?.throwIfAborted();
+      if (videoRef.current !== video || video.srcObject !== stream || !stream.active ||
+          video.paused || video.readyState < 2 || document.hidden) {
+        throw new Error('Camera interrupted. Check the webcam and try again.');
       }
-    } catch (err: any) {
-      // Backend offline — use local simulation so the demo still works
-      console.warn('Backend unreachable, switching to offline simulation:', err.message);
-      setBackendOnline(false);
-      const offlineResult = simulateLocalRecognition(currentUser?.student_id, currentUser?.name);
-      setRecognitionResult(offlineResult);
-      setAntiSpoofScore(offlineResult.metrics.texture_score);
-      confetti({ particleCount: 40, spread: 55, origin: { y: 0.6 } });
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.95);
+    };
+    const frames: [string, string, string] = [await capture(), await capture(), await capture()];
+    return recognizeFaceImage(frames, undefined, undefined, signal);
+  }
+
+  function showResult(result: Awaited<ReturnType<typeof recognizeFaceImage>>) {
+    setRecognitionResult(result);
+    if (!result.success) return;
+    setAntiSpoofScore(result.metrics?.texture_score ?? null);
+    if (!result.is_duplicate) {
+      confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
       onAttendanceMarked();
+    }
+    void loadLogs();
+  }
+
+  const captureAndRecognize = async () => {
+    if (continuous || isScanning) return;
+    setIsScanning(true);
+    setRecognitionResult(null);
+    try {
+      showResult(await scanCamera());
+    } catch {
+      reportScanFailure();
     } finally {
       setIsScanning(false);
     }
   };
+
+  const autoScan = useEffectEvent((signal: AbortSignal) => scanCamera(signal));
+  const onResult = useEffectEvent(showResult);
+
+  useEffect(() => {
+    if (!continuous || !canManage) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: number;
+    let lastStudent: string | undefined;
+
+    function stop(reason: string) {
+      controller.abort();
+      window.clearTimeout(timer);
+      setContinuous(false);
+      setScanStatus(reason);
+    }
+
+    function handleVisibility() {
+      if (document.hidden) stop('Stopped because the page was hidden.');
+    }
+
+    async function nextScan() {
+      if (signal.aborted || document.hidden) return;
+      let delay = 650;
+      try {
+        const result = await autoScan(signal);
+        if (signal.aborted) return;
+        if (result.code === 'NO_FACE') {
+          lastStudent = undefined;
+          setRecognitionResult(null);
+          setScanStatus('Ready for the next student.');
+        } else if (result.success) {
+          const id = result.student.student_id;
+          if (id !== lastStudent) {
+            lastStudent = id;
+            onResult(result);
+            if (!result.is_duplicate) setSessionCount(count => count + 1);
+            delay = 1800;
+          }
+          setScanStatus('Scan complete. Please step aside for the next student.');
+        } else {
+          onResult(result);
+          setScanStatus(result.error || 'Hold still and face the camera.');
+        }
+        // Schedule only after the last request finishes. Never overlap scans.
+        timer = window.setTimeout(nextScan, delay);
+      } catch {
+        if (!signal.aborted) stop('Stopped. Check the webcam, connection and roster before restarting.');
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    timer = window.setTimeout(nextScan, 0);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [continuous, canManage, currentUser.id]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -271,15 +292,8 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
           onAttendanceMarked();
           loadLogs();
         }
-      } catch (err: any) {
-        console.warn('Backend unreachable for file upload, using local simulation:', err.message);
-        setBackendOnline(false);
-        const offlineResult = simulateLocalRecognition(currentUser?.student_id, currentUser?.name);
-        setRecognitionResult(offlineResult);
-        setAntiSpoofScore(offlineResult.metrics.texture_score);
-        confetti({ particleCount: 40, spread: 50 });
-        onAttendanceMarked();
-        loadLogs();
+      } catch {
+        reportScanFailure();
       } finally {
         setIsScanning(false);
       }
@@ -296,7 +310,7 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
       } else {
         setDesktopLaunchMessage(`Note: ${res.error || 'Desktop window initiated'}`);
       }
-    } catch (e: any) {
+    } catch {
       setDesktopLaunchMessage('Desktop app request sent. Check backend terminal.');
     }
     setTimeout(() => setDesktopLaunchMessage(null), 7000);
@@ -324,14 +338,13 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
             </span>
           </div>
           <p style={{ color: 'var(--text-secondary)', marginTop: '4px', maxWidth: '750px' }}>
-            Automatic student recognition with OpenCV Haar Cascade + LBPH Trained Model (reusing your existing dataset). 
-            Integrated with real-time texture analysis to block 2D photo proxy attendance.
+            Face the camera one at a time. Hold still until the attendance result appears.
           </p>
         </div>
 
         {/* Actions */}
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          {currentUser.role !== 'student' && (
+        {canManage && !continuous && (
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button
               onClick={() => setShowWebEnrollModal(true)}
               className="gradient-btn"
@@ -349,29 +362,29 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
               <Camera size={16} />
               Web Face Enrollment
             </button>
-          )}
 
-          <button
-            onClick={handleTrainModel}
-            disabled={isTraining}
-            className="gradient-btn gradient-btn-success"
-            style={{ padding: '10px 18px', fontSize: '0.85rem' }}
-            title="Scan dataset/ folder and train OpenCV LBPH Recognizer (train.py)"
-          >
-            {isTraining ? <RefreshCw size={16} className="animate-spin" /> : <Database size={16} />}
-            {isTraining ? 'Training LBPH Model...' : 'Train LBPH Model (train.py)'}
-          </button>
+            <button
+              onClick={handleTrainModel}
+              disabled={isTraining}
+              className="gradient-btn gradient-btn-success"
+              style={{ padding: '10px 18px', fontSize: '0.85rem' }}
+              title="Scan dataset/ folder and train OpenCV LBPH Recognizer (train.py)"
+            >
+              {isTraining ? <RefreshCw size={16} className="animate-spin" /> : <Database size={16} />}
+              {isTraining ? 'Training LBPH Model...' : 'Train LBPH Model (train.py)'}
+            </button>
 
-          <button
-            onClick={handleLaunchDesktop}
-            className="gradient-btn"
-            style={{ padding: '10px 18px', fontSize: '0.85rem' }}
-            title="Directly launch the Tkinter/OpenCV window from facedetector.py"
-          >
-            <ExternalLink size={16} />
-            Launch Desktop OpenCV GUI
-          </button>
-        </div>
+            <button
+              onClick={handleLaunchDesktop}
+              className="gradient-btn"
+              style={{ padding: '10px 18px', fontSize: '0.85rem' }}
+              title="Directly launch the Tkinter/OpenCV window from facedetector.py"
+            >
+              <ExternalLink size={16} />
+              Launch Desktop OpenCV GUI
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Model Training Panel (from train.py) */}
@@ -674,6 +687,39 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
             <canvas ref={canvasRef} style={{ display: 'none' }} />
           </div>
 
+          {canManage && (
+            <div style={{ padding: 14, borderRadius: 12, background: 'rgba(6,182,212,0.08)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                <button
+                  type="button"
+                  aria-pressed={continuous}
+                  className="gradient-btn"
+                  disabled={!continuous && (isScanning || isTraining || !streamActive || isSimulated || showWebEnrollModal)}
+                  style={{ padding: '10px 16px', background: continuous ? '#be123c' : '#0369a1' }}
+                  onClick={() => {
+                    if (continuous) {
+                      setContinuous(false);
+                      setScanStatus('Continuous attendance stopped.');
+                    } else {
+                      setRecognitionResult(null);
+                      setSessionCount(0);
+                      setScanStatus('Ready. One student at a time.');
+                      setContinuous(true);
+                    }
+                  }}
+                >
+                  {continuous ? 'Stop continuous attendance' : 'Start continuous attendance'}
+                </button>
+                <strong>{sessionCount} newly marked</strong>
+              </div>
+              <p role="status" style={{ marginTop: 10, fontSize: '0.85rem' }}>
+                {scanStatus || (isSimulated ? 'Connect a live webcam to start.' :
+                  'Automatically mark students as they approach. Keep this tab visible.')}
+              </p>
+            </div>
+          )}
+
+          {!continuous && <>
           {/* Trigger & Fallback Buttons */}
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             <button
@@ -685,7 +731,7 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
               {isScanning ? (
                 <>
                   <RefreshCw size={18} className="animate-spin" />
-                  Running Neural Analysis...
+                  Checking three camera frames...
                 </>
               ) : (
                 <>
@@ -780,8 +826,7 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
                         ctx.fillText(sample.name, 160, 285);
                       }
                       const b64 = canvas.toDataURL('image/jpeg', 0.9);
-                      // Pass student_id as a hint so backend correctly identifies this student
-                      const result = await recognizeFaceImage(b64, sample.id);
+                      const result = await recognizeFaceImage(b64);
                       setRecognitionResult(result);
                       if (result.success) {
                         setAntiSpoofScore(result.metrics?.texture_score || 94.2);
@@ -789,15 +834,8 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
                         onAttendanceMarked();
                         loadLogs();
                       }
-                    } catch (err: any) {
-                      console.warn('Backend fetch failed for sample, using local simulation:', err.message);
-                      setBackendOnline(false);
-                      const offlineResult = simulateLocalRecognition(sample.id, sample.name);
-                      setRecognitionResult(offlineResult);
-                      setAntiSpoofScore(offlineResult.metrics.texture_score);
-                      confetti({ particleCount: 40, spread: 50 });
-                      onAttendanceMarked();
-                      loadLogs();
+                    } catch {
+                      reportScanFailure();
                     } finally {
                       setIsScanning(false);
                     }
@@ -826,6 +864,7 @@ export const FaceAttendanceView: React.FC<FaceAttendanceViewProps> = ({
               ))}
             </div>
           </div>
+          </>}
         </div>
 
         {/* Right Card: Recognition Results & Liveness Telemetry */}

@@ -1,18 +1,12 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useEffectEvent, useState, useEffect, useRef, useCallback } from 'react';
 import { 
-  Users, 
   Search, 
   CheckCircle2, 
   Clock, 
   GraduationCap, 
-  Award, 
   Mail, 
-  BookOpen, 
-  Filter,
   UserPlus,
   Camera,
-  Upload,
-  Sparkles,
   Trash2,
   AlertTriangle,
   Loader2,
@@ -35,7 +29,6 @@ import {
   Copy,
   Eye,
   EyeOff,
-  Lock
 } from 'lucide-react';
 import {
   Chart as ChartJS,
@@ -69,10 +62,8 @@ import {
   deleteStudentApi, 
   updateStudentApi,
   resetStudentSamplesApi,
-  fetchStudentSamplesCountApi,
   fetchRiskStudents,
   triggerRetrainModelApi,
-  fetchRetrainStatusApi
 } from '../api';
 import { UserProfile } from '../types';
 import { WebFaceEnrollmentModal } from './WebFaceEnrollmentModal';
@@ -104,8 +95,8 @@ export const StudentERPView: React.FC<StudentERPViewProps> = ({ currentUser }) =
   const [newRollNo, setNewRollNo] = useState<string>('');
   const [newGender, setNewGender] = useState<string>('Male');
   const [newDept, setNewDept] = useState<string>('Computer Science & Engineering');
-  const [newYear, setNewYear] = useState<string>('3rd Year');
-  const [newCourse, setNewCourse] = useState<string>('B.Tech');
+  const [newYear] = useState<string>('3rd Year');
+  const [newCourse] = useState<string>('B.Tech');
   const [newSem, setNewSem] = useState<string>('Sem 5');
   const [newSkills, setNewSkills] = useState<string>('Python, OpenCV, Machine Learning');
   const [sampleCount, setSampleCount] = useState<number>(0);
@@ -146,8 +137,7 @@ export const StudentERPView: React.FC<StudentERPViewProps> = ({ currentUser }) =
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isAutoCapturing, setIsAutoCapturing] = useState<boolean>(false);
   const [autoRetrainOnComplete, setAutoRetrainOnComplete] = useState<boolean>(true);
-  const [isRetraining, setIsRetraining] = useState<boolean>(false);
-  const [trainStatus, setTrainStatus] = useState<any>(null);
+  const [, setIsRetraining] = useState<boolean>(false);
   const [lastQuality, setLastQuality] = useState<{
     sharpness: number;
     brightness: number;
@@ -181,13 +171,15 @@ export const StudentERPView: React.FC<StudentERPViewProps> = ({ currentUser }) =
 
   const [riskMap, setRiskMap] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    loadStudents();
-  }, []);
+  const onLoadStudents = useEffectEvent(() => loadStudents());
 
-  const loadStudents = async () => {
+  useEffect(() => {
+    onLoadStudents();
+  }, [currentUser.role]);
+
+  async function loadStudents() {
     try {
-      const [res, riskList] = await Promise.all([fetchStudents(), fetchRiskStudents()]);
+      const [res, riskList] = await Promise.all([fetchStudents(), currentUser.role === 'student' ? [] : fetchRiskStudents()]);
       setStudents(Array.isArray(res) ? res : []);
       if (Array.isArray(riskList)) {
         const rMap: Record<string, string> = {};
@@ -310,7 +302,7 @@ export const StudentERPView: React.FC<StudentERPViewProps> = ({ currentUser }) =
     } catch {
       return false;
     }
-  }, [newStudentId, newStudentName, currentUser.role]);
+  }, [newStudentId, newStudentName]);
 
   // Auto-capture burst loop
   const triggerAutoCapture = useCallback(() => {

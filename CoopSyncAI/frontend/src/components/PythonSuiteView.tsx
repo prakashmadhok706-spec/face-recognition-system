@@ -1,20 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffectEvent, useState, useEffect, useRef } from 'react';
 import { 
   Cpu, 
   UserPlus, 
-  Sparkles, 
   Camera, 
   Database, 
   FileSpreadsheet, 
   FolderOpen, 
-  CheckCircle2, 
   RefreshCw, 
   Play, 
   ExternalLink, 
   Trash2, 
-  Upload,
-  ShieldCheck, 
-  Clock, 
   HelpCircle, 
   Code 
 } from 'lucide-react';
@@ -34,7 +29,7 @@ interface PythonSuiteViewProps {
   currentUser: UserProfile;
 }
 
-export const PythonSuiteView: React.FC<PythonSuiteViewProps> = ({ currentUser }) => {
+export const PythonSuiteView: React.FC<PythonSuiteViewProps> = () => {
   const [activeModule, setActiveModule] = useState<'main' | 'student' | 'train' | 'detector' | 'attendance'>('main');
 
   // student.py State
@@ -43,8 +38,8 @@ export const PythonSuiteView: React.FC<PythonSuiteViewProps> = ({ currentUser })
   const [rollNo, setRollNo] = useState('2400300100305');
   const [gender, setGender] = useState('Male');
   const [dept, setDept] = useState('Dairy Cooperative Management');
-  const [year, setYear] = useState('4th Year');
-  const [course, setCourse] = useState('B.Tech');
+  const [year] = useState('4th Year');
+  const [course] = useState('B.Tech');
   const [sem, setSem] = useState('Sem 7');
   const [sampleCount, setSampleCount] = useState(0);
   const [studentMsg, setStudentMsg] = useState<string | null>(null);
@@ -56,7 +51,7 @@ export const PythonSuiteView: React.FC<PythonSuiteViewProps> = ({ currentUser })
   const [trainMetrics, setTrainMetrics] = useState<any>(null);
 
   // facedetector.py State
-  const [detectorActive, setDetectorActive] = useState(false);
+
   const [detectorMsg, setDetectorMsg] = useState<string | null>(null);
   const [detectorResult, setDetectorResult] = useState<any>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -65,11 +60,13 @@ export const PythonSuiteView: React.FC<PythonSuiteViewProps> = ({ currentUser })
   // attendence.py State
   const [logs, setLogs] = useState<AttendanceRecord[]>([]);
 
+  const onLoadLogs = useEffectEvent(() => loadLogs());
+
   useEffect(() => {
-    loadLogs();
+    onLoadLogs();
   }, []);
 
-  const loadLogs = async () => {
+  async function loadLogs() {
     try {
       const res = await fetchAttendanceLogs();
       setLogs(res);
@@ -156,18 +153,32 @@ export const PythonSuiteView: React.FC<PythonSuiteViewProps> = ({ currentUser })
   };
 
   // --- facedetector.py Actions ---
-  const startDetectorCamera = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-        setDetectorActive(true);
+  useEffect(() => {
+    if (activeModule !== 'detector') return;
+    const video = videoRef.current;
+    let disposed = false;
+    let camera: MediaStream | undefined;
+    async function connect() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+        if (disposed || !video) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        camera = stream;
+        video.srcObject = stream;
+        await video.play();
+        if (!disposed) setDetectorMsg(null);
+      } catch {
+        if (!disposed) setDetectorMsg('Webcam feed unavailable or permission denied.');
       }
-    } catch (e) {
-      setDetectorMsg('Webcam feed unavailable or permission denied.');
     }
-  };
+    void connect();
+    return () => {
+      disposed = true;
+      camera?.getTracks().forEach(track => track.stop());
+    };
+  }, [activeModule]);
 
   const handleRunScan = async () => {
     if (!videoRef.current || !canvasRef.current) return;
@@ -260,7 +271,7 @@ export const PythonSuiteView: React.FC<PythonSuiteViewProps> = ({ currentUser })
               key={item.id}
               onClick={() => {
                 setActiveModule(item.id as any);
-                if (item.id === 'detector') startDetectorCamera();
+
               }}
               style={{
                 display: 'flex',
@@ -298,7 +309,7 @@ export const PythonSuiteView: React.FC<PythonSuiteViewProps> = ({ currentUser })
           }}>
             {[
               { title: 'Student Details', file: 'student.py', icon: UserPlus, color: '#6366f1', action: () => setActiveModule('student') },
-              { title: 'Face Detector', file: 'facedetector.py', icon: Camera, color: '#10b981', action: () => { setActiveModule('detector'); startDetectorCamera(); } },
+              { title: 'Face Detector', file: 'facedetector.py', icon: Camera, color: '#10b981', action: () => { setActiveModule('detector'); } },
               { title: 'Attendance Log', file: 'attendence.py', icon: FileSpreadsheet, color: '#f59e0b', action: () => setActiveModule('attendance') },
               { title: 'Train Data', file: 'train.py', icon: Database, color: '#06b6d4', action: () => setActiveModule('train') },
               { title: 'Photos Dataset', file: 'dataset/', icon: FolderOpen, color: '#ec4899', action: () => setActiveModule('student') },
@@ -500,6 +511,7 @@ export const PythonSuiteView: React.FC<PythonSuiteViewProps> = ({ currentUser })
                 <Camera size={18} /> Run Face Detection & Mark Attendance
               </button>
 
+              {detectorMsg && <p role="alert">{detectorMsg}</p>}
               {detectorResult && (
                 <div style={{ padding: '16px', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid #10b981', borderRadius: '10px' }}>
                   <h4 style={{ color: '#f8fafc', fontSize: '1.05rem' }}>{detectorResult.student_name}</h4>

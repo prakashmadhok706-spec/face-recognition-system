@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffectEvent, useEffect, useState } from 'react';
 import {
   Users,
   CalendarCheck,
@@ -59,36 +59,37 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ currentUser, setAc
 
   const isStudent = currentUser?.role === 'student';
 
-  useEffect(() => {
-    loadAnalytics(true);
-    const interval = setInterval(() => {
-      loadAnalytics(false);
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [currentUser?.student_id, isStudent]);
-
-  const loadAnalytics = async (showLoading = false) => {
+  async function loadAnalytics(showLoading = false) {
     try {
-      if (showLoading) setIsLoading(true);
-      setErrorMsg(null);
       if (isStudent) {
         const res = await fetchMyAnalyticsApi();
-        if (res && typeof res.attendance_percentage === 'number') {
-          setStudentData(res);
-        }
+        if (typeof res?.attendance_percentage !== 'number') throw new Error('Missing student analytics');
+        setStudentData(res);
       } else {
         const res = await fetchAnalytics();
-        if (res && res.metrics) {
-          setData(res);
-        }
+        if (!res?.metrics) throw new Error('Missing analytics metrics');
+        setData(res);
       }
-    } catch (e: any) {
-      console.error('Failed to load analytics', e);
+      setErrorMsg(null);
+    } catch {
       setErrorMsg('Unable to load analytics from backend database.');
     } finally {
       if (showLoading) setIsLoading(false);
     }
   };
+
+  const onLoadAnalytics = useEffectEvent((showLoading: boolean) => loadAnalytics(showLoading));
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => onLoadAnalytics(true), 0);
+    const interval = setInterval(() => {
+      onLoadAnalytics(false);
+    }, 10000);
+    return () => {
+      window.clearTimeout(initial);
+      clearInterval(interval);
+    };
+  }, [currentUser?.student_id, isStudent]);
 
   const handleExportCSV = async () => {
     try {
@@ -152,6 +153,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ currentUser, setAc
       }
     }
   };
+
+  if (errorMsg && !(isStudent ? studentData : data)) {
+    return <div role="alert" className="glass-panel" style={{ padding: 24 }}>{errorMsg}</div>;
+  }
 
   if (isLoading) {
     return (

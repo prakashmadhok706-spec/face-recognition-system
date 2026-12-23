@@ -242,6 +242,7 @@ def get_student_risk_profile(
             "avatar": user.avatar,
         },
         "risk_profile": {
+            "prediction_id": pred_record.id,
             "risk_score": pred_record.risk_score,
             "risk_level": pred_record.risk_level,
             "component_risks": {
@@ -445,13 +446,13 @@ def submit_prediction_feedback(
     current_user: User = Depends(require_role("trainer", "admin", "ncct_admin")),
     db: Session = Depends(get_db),
 ):
-    pred = db.query(StudentRiskPrediction).filter(StudentRiskPrediction.id == req.prediction_id).first()
+    pred = db.query(StudentRiskPrediction).filter_by(id=req.prediction_id, user_id=req.user_id).first()
     if not pred:
         raise HTTPException(status_code=404, detail="Risk prediction record not found")
 
     fb = PredictionFeedback(
         prediction_id=pred.id,
-        user_id=req.user_id,
+        user_id=pred.user_id,
         reviewer_name=req.reviewer_name,
         reviewer_role=req.reviewer_role or "trainer",
         actual_risk_status=req.actual_risk_status,

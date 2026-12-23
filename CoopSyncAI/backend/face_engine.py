@@ -91,43 +91,32 @@ class FaceRecognitionEngine:
         is_live = bool(laplacian_var > 45.0)
         return is_live, laplacian_var
 
-    def recognize_image_bytes(self, image_bytes, student_id_hint=None):
+    def recognize_image_bytes(self, image_bytes):
+        if not image_bytes:
+            return {"success": False, "error": "Empty camera frame"}
         nparr = np.frombuffer(image_bytes, np.uint8)
         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
         if img is None:
             return {"success": False, "error": "Invalid image format"}
 
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        faces = self.face_cascade.detectMultiScale(
-            gray,
-            scaleFactor=1.05,
-            minNeighbors=2,
-            minSize=(30, 30)
-        )
-
+        # Ignore small background patterns. Only retry with equalization if the
+        # original frame had no candidates, so a second face is never discarded.
+        min_side = max(60, min(gray.shape) // 7)
+        options = dict(scaleFactor=1.05, minNeighbors=5, minSize=(min_side, min_side))
+        faces = self.face_cascade.detectMultiScale(gray, **options)
         if len(faces) == 0:
-            # Try with histogram equalization for low-light or backlit webcam conditions
-            eq = cv2.equalizeHist(gray)
-            faces = self.face_cascade.detectMultiScale(
-                eq,
-                scaleFactor=1.05,
-                minNeighbors=2,
-                minSize=(30, 30)
-            )
+            faces = self.face_cascade.detectMultiScale(cv2.equalizeHist(gray), **options)
 
-        if len(faces) == 0 and img.shape[0] <= 300 and img.shape[1] <= 300:
-            # Input is already a cropped face image (e.g. sample or avatar)
-            faces = [(0, 0, img.shape[1], img.shape[0])]
-
-        if len(faces) == 0:
+        if len(faces) != 1:
             return {
                 "success": False,
-                "error": "No face detected in camera view. Please align your face inside the frame.",
-                "face_count": 0
+                "error": ("Multiple faces detected. Only one person should be in view."
+                          if len(faces) else "No clear face detected. Move closer and face the camera."),
+                "face_count": len(faces),
             }
 
-        # Pick the largest face in frame
-        (x, y, w, h) = sorted(faces, key=lambda f: f[2] * f[3], reverse=True)[0]
+        x, y, w, h = faces[0]
         face_roi = gray[y:y+h, x:x+w]
 
         # Standardize face ROI to 200x200 and equalize histogram to match trained LBPH model
@@ -136,69 +125,31 @@ class FaceRecognitionEngine:
 
         is_live, texture_score = self.check_liveness(face_roi)
 
-        recognized_id = None
-        student_name = "Unknown Student"
-        confidence_percent = 88.0
-        status = "Recognized"
+        if not is_live:
+            return {"success": False, "face_count": 1,
+                    "error": "Image is too blurry. Hold still and improve the lighting."}
+        if self.recognizer is None:
+            return {"success": False, "face_count": 1,
+                    "error": "No trained face model is available. Please contact your administrator."}
 
-        if self.recognizer:
-            try:
-                pred_id, dist = self.recognizer.predict(face_roi_norm)
-                # Boost confidence percentage curve for real-world webcam conditions
-                # dist 0 -> 99%, dist 40 -> 82%, dist 55 -> 75%, dist 68 -> 69%, dist 76 -> 65%
-                confidence_percent = max(35.0, min(99.0, round(100 - (dist * 0.46), 1)))
-                print(f"[FaceEngine] Predict ID: {pred_id}, Distance: {dist:.2f}, Conf: {confidence_percent}%")
-                
-                # Biometric threshold: lowered from 70% (~68 dist) to 65% (~76 dist)
-                # Allows students under varying ambient lighting/angles with >= 65.0% confidence to be recognized
-                label_name = self.labels.get(pred_id, "")
-                pred_str = str(pred_id)
-                if confidence_percent >= 65.0 or dist <= 76.0:
-                    if pred_str not in self.student_info_cache:
-                        self.load_labels_and_students()
+        try:
+            pred_id, dist = self.recognizer.predict(face_roi_norm)
+        except cv2.error:
+            return {"success": False, "face_count": 1, "error": "Unable to run face recognition."}
 
-                    if pred_str in self.student_info_cache:
-                        recognized_id = pred_str
-                        student_name = self.student_info_cache[pred_str]["name"]
-                    elif label_name and not str(label_name).isdigit() and not str(label_name).startswith("Student #"):
-                        recognized_id = pred_str
-                        student_name = label_name
-                    elif pred_id in self.labels and not str(self.labels[pred_id]).startswith("Student #"):
-                        recognized_id = pred_str
-                        student_name = self.labels[pred_id]
-                    elif pred_str:
-                        recognized_id = pred_str
-                        student_name = label_name or f"Student #{pred_id}"
-                    else:
-                        status = "Unregistered / Unknown Face"
-                else:
-                    status = "Unregistered / Unknown Face"
-            except Exception as e:
-                print(f"[FaceEngine] Prediction error: {e}")
+        # Preserve the existing LBPH distance threshold. The display score is
+        # a distance conversion, not an estimated probability of identity.
+        confidence_percent = max(35.0, min(99.0, round(100 - dist * 0.46, 1)))
+        if not np.isfinite(dist) or confidence_percent < 65.0 or pred_id < 0:
+            return {"success": False, "face_count": 1, "confidence": confidence_percent,
+                    "error": "Face not recognized. Face the camera in even lighting and try again."}
 
-        # Fallback to student_id_hint ONLY if no trained recognizer model is active (initial demo/mock)
-        if not recognized_id and student_id_hint and self.recognizer is None:
-            hint_str = str(student_id_hint).strip()
-            if hint_str in self.student_info_cache:
-                recognized_id = hint_str
-                student_name = self.student_info_cache[hint_str]["name"]
-                confidence_percent = 94.5
-            elif hint_str.isdigit() and int(hint_str) in self.labels:
-                recognized_id = hint_str
-                student_name = self.labels[int(hint_str)]
-                confidence_percent = 94.5
-
-        # If not recognized, REJECT with clear message - do NOT default to any student
-        if not recognized_id:
-            return {
-                "success": False,
-                "error": f"Face Not Recognized (Confidence: {confidence_percent}%). You are not registered in the system. Please register your profile in Student ERP and train your face samples.",
-                "face_count": int(len(faces)),
-                "confidence": float(confidence_percent)
-            }
-
+        recognized_id = str(pred_id)
+        if recognized_id not in self.student_info_cache:
+            self.load_labels_and_students()
+        student_name = self.labels.get(pred_id, f"Student #{pred_id}")
         info = self.student_info_cache.get(recognized_id, {
-            "student_id": recognized_id or "5025088",
+            "student_id": recognized_id,
             "name": student_name,
             "roll_number": "2400300100305",
             "gender": "Male",
@@ -223,11 +174,32 @@ class FaceRecognitionEngine:
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
 
-    def recognize_base64(self, b64_str, student_id_hint=None):
+    def recognize_burst(self, first, second, third):
+        """Require two matching frames and reject competing identities."""
+        matches = []
+        empty_frames = 0
+        for frame in (first, second, third):
+            result = self.recognize_base64(frame)
+            if result.get("face_count", 0) > 1:
+                return result
+            if result.get("face_count") == 0:
+                empty_frames += 1
+            if result["success"]:
+                matches.append(result)
+        if empty_frames == 3:
+            return {"success": False, "code": "NO_FACE", "error": "Waiting for a face in view."}
+        if len(matches) < 2 or len({match["student_id"] for match in matches}) != 1:
+            return {"success": False, "error": "No consistent face match. Hold still and try again."}
+        return min(matches, key=lambda match: match["confidence"])
+
+    def recognize_base64(self, b64_str):
         if "," in b64_str:
             b64_str = b64_str.split(",", 1)[1]
-        img_bytes = base64.b64decode(b64_str)
-        return self.recognize_image_bytes(img_bytes, student_id_hint=student_id_hint)
+        try:
+            img_bytes = base64.b64decode(b64_str, validate=True)
+        except ValueError:
+            return {"success": False, "error": "Invalid camera frame"}
+        return self.recognize_image_bytes(img_bytes)
 
 # Global engine singleton
 face_engine = FaceRecognitionEngine()

@@ -1,0 +1,6 @@
+-r requirements.txt
+httpx
+httpx2
+pytest
+pytest-cov
+ruff

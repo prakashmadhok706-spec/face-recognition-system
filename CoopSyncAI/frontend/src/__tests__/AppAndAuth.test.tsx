@@ -8,6 +8,14 @@ import { EmploymentView } from '../components/EmploymentView';
 import { setAuthTokens, getAccessToken, clearAuthTokens } from '../api';
 import { UserProfile } from '../types';
 
+// jsdom has no canvas renderer. Keep the chart data visible to component tests.
+vi.mock('react-chartjs-2', () => {
+  const Chart = ({ data }: { data: { labels?: string[] } }) => (
+    <div role="img" aria-label={data.labels?.join(', ')} />
+  );
+  return { Bar: Chart, Doughnut: Chart };
+});
+
 const STUDENT_USER: UserProfile = {
   id: 2,
   student_id: 'STU001',
@@ -97,6 +105,7 @@ describe('Phase 5 Frontend Quality & Integration Tests', () => {
     await waitFor(() => {
       expect(screen.getByText(/80% \(4\/5 sessions\)/)).toBeInTheDocument();
     });
+    expect(screen.getByRole('img', { name: '2026-12-18' })).toBeInTheDocument();
     expect(screen.getByText('Cooperative Audit')).toBeInTheDocument();
   });
 

@@ -277,16 +277,17 @@ def recognize_face(
     current_user: User = Depends(auth_get_current_user),
     db: Session = Depends(get_db),
 ):
-    res = face_engine.recognize_base64(req.image_base64, student_id_hint=req.student_id)
+    if req.additional_frames:
+        res = face_engine.recognize_burst(req.image_base64, *req.additional_frames)
+    else:
+        res = face_engine.recognize_base64(req.image_base64)
     if not res.get("success"):
         return res
 
     student_id = res.get("student_id")
     student_name = res.get("student_name")
 
-    user = db.query(User).filter(
-        (User.student_id == student_id) | (User.name.ilike(student_name))
-    ).first()
+    user = db.query(User).filter_by(student_id=student_id, role="student").first()
 
     if not user:
         return {

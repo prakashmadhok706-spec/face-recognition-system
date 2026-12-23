@@ -9,10 +9,7 @@ import {
   CheckCircle2, 
   Clock, 
   XCircle, 
-  FileText, 
-  Sparkles,
   Search,
-  Filter
 } from 'lucide-react';
 import { ProgrammeItem, UserProfile } from '../types';
 import confetti from 'canvas-confetti';
@@ -87,7 +84,7 @@ export const ProgrammesView: React.FC<ProgrammesViewProps> = ({ currentUser }) =
   const [title, setTitle] = useState('');
   const [startDate, setStartDate] = useState('');
   const [location, setLocation] = useState('VAMNICOM, Pune');
-  const [institution, setInstitution] = useState('VAMNICOM');
+  const [institution] = useState('VAMNICOM');
   const [capacity, setCapacity] = useState(50);
   const [hostel, setHostel] = useState(true);
 

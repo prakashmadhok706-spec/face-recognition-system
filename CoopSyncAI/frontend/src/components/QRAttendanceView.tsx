@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { getFreshLocation, type GPSCoords } from '../location';
+import React, { useEffectEvent, useState, useEffect, useRef } from 'react';
 import { 
   QrCode, 
   Clock, 
@@ -10,13 +11,10 @@ import {
   Smartphone, 
   Navigation,
   Crosshair,
-  Lock,
   Compass,
   AlertTriangle,
   Radio,
-  Check,
   XCircle,
-  HelpCircle
 } from 'lucide-react';
 import { generateQRAttendance, verifyQRAttendance, fetchInstitutionConfig } from '../api';
 import { UserProfile } from '../types';
@@ -25,13 +23,6 @@ import confetti from 'canvas-confetti';
 interface QRAttendanceViewProps {
   currentUser: UserProfile;
   onAttendanceMarked: () => void;
-}
-
-interface GPSCoords {
-  latitude: number;
-  longitude: number;
-  accuracy: number;
-  timestamp: number;
 }
 
 interface InstitutionConfigData {
@@ -67,38 +58,42 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
   const [secondsLeft, setSecondsLeft] = useState<number>(30);
   const [scanResult, setScanResult] = useState<any | null>(null);
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'trainer' | 'student'>('trainer');
+  const canBroadcast = ['trainer', 'admin', 'ncct_admin'].includes(currentUser.role);
+  const [activeTab, setActiveTab] = useState<'trainer' | 'student'>(canBroadcast ? 'trainer' : 'student');
   const [simulatedToken, setSimulatedToken] = useState<string>('');
 
   // Real GPS State
   const [instConfig, setInstConfig] = useState<InstitutionConfigData | null>(null);
   const [deviceCoords, setDeviceCoords] = useState<GPSCoords | null>(null);
   const [gpsPermission, setGpsPermission] = useState<'prompt' | 'granted' | 'denied' | 'unavailable'>('prompt');
-  const [gpsErrorMsg, setGpsErrorMsg] = useState<string | null>(null);
   const [isAcquiringGPS, setIsAcquiringGPS] = useState<boolean>(false);
   const [liveDistance, setLiveDistance] = useState<number | null>(null);
 
+  const onFetchNewQR = useEffectEvent(() => fetchNewQR());
+  const onLoadInstitutionConfig = useEffectEvent(() => loadInstitutionConfig());
+  const onCheckExistingPermission = useEffectEvent(() => checkExistingPermission());
+
   useEffect(() => {
-    fetchNewQR();
-    loadInstitutionConfig();
-    checkExistingPermission();
-  }, []);
+    if (canBroadcast) onFetchNewQR();
+    onLoadInstitutionConfig();
+    onCheckExistingPermission();
+  }, [canBroadcast]);
 
   // Countdown timer for 30s QR expiry
   useEffect(() => {
-    if (qrError) return;
+    if (!canBroadcast || qrError) return;
     if (secondsLeft <= 0) {
-      fetchNewQR();
+      onFetchNewQR();
       return;
     }
     const timer = setInterval(() => {
       setSecondsLeft((prev) => prev - 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [secondsLeft, qrError]);
+  }, [secondsLeft, qrError, canBroadcast]);
 
   // Check permission query if supported
-  const checkExistingPermission = async () => {
+  async function checkExistingPermission() {
     if (!('geolocation' in navigator)) {
       setGpsPermission('unavailable');
       return;
@@ -121,7 +116,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
     }
   };
 
-  const loadInstitutionConfig = async () => {
+  async function loadInstitutionConfig() {
     try {
       const res = await fetchInstitutionConfig();
       if (res && res.success && res.config) {
@@ -132,7 +127,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
     }
   };
 
-  const fetchNewQR = async () => {
+  async function fetchNewQR() {
     try {
       setQrError(null);
       const res = await generateQRAttendance();
@@ -151,86 +146,46 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
     }
   };
 
-  // Request real device GPS only when student triggers attendance
-  const acquireDeviceGPS = (): Promise<GPSCoords> => {
+  const locationRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => locationRequest.current?.abort(), []);
+
+  const acquireDeviceGPS = async () => {
+    locationRequest.current?.abort();
+    const request = new AbortController();
+    locationRequest.current = request;
     setIsAcquiringGPS(true);
-    setGpsErrorMsg(null);
-
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) {
-        const err = new Error('Geolocation is not supported by this browser or device.');
-        setGpsPermission('unavailable');
-        setGpsErrorMsg(err.message);
-        setIsAcquiringGPS(false);
-        reject(err);
-        return;
+    setDeviceCoords(null);
+    setLiveDistance(null);
+    try {
+      const limit = instConfig?.enforce_geofence === false ? Infinity : instConfig?.max_accuracy_threshold || 100;
+      const coords = await getFreshLocation(limit, request.signal, setDeviceCoords);
+      setGpsPermission('granted');
+      if (instConfig) {
+        setLiveDistance(calculateHaversineMeters(
+          coords.latitude, coords.longitude, instConfig.latitude, instConfig.longitude
+        ));
       }
-
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const coords: GPSCoords = {
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-            timestamp: pos.timestamp || Date.now()
-          };
-          setDeviceCoords(coords);
-          setGpsPermission('granted');
-          setIsAcquiringGPS(false);
-
-          // Calculate live distance if institution coords are loaded
-          if (instConfig) {
-            const dist = calculateHaversineMeters(
-              coords.latitude,
-              coords.longitude,
-              instConfig.latitude,
-              instConfig.longitude
-            );
-            setLiveDistance(dist);
-          }
-          resolve(coords);
-        },
-        (err) => {
-          setIsAcquiringGPS(false);
-          let errorText = 'Unable to retrieve your location.';
-          if (err.code === 1) {
-            setGpsPermission('denied');
-            errorText = 'Location permission was denied. Please allow location access in your browser address bar/settings to verify attendance.';
-          } else if (err.code === 2) {
-            setGpsPermission('unavailable');
-            errorText = 'GPS signal unavailable. Please ensure your device GPS / Location services are switched on.';
-          } else if (err.code === 3) {
-            errorText = 'GPS request timed out. Please ensure clear signal reception and retry.';
-          }
-          setGpsErrorMsg(errorText);
-          reject(new Error(errorText));
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0
-        }
-      );
-    });
+      return coords;
+    } catch (error) {
+      if (!request.signal.aborted) {
+        const message = (error as Error).message;
+        if (message.includes('permission denied')) setGpsPermission('denied');
+      }
+      throw error;
+    } finally {
+      if (!request.signal.aborted) setIsAcquiringGPS(false);
+    }
   };
 
   // Verify and mark attendance with real GPS telemetry
   const handleVerifyStudentScan = async (tokenToUse?: string) => {
     setIsVerifying(true);
     setScanResult(null);
-    setGpsErrorMsg(null);
 
     try {
-      // 1. Acquire real device GPS upon action (Requirement 1 & 2)
-      let coords = deviceCoords;
-      if (!coords) {
-        coords = await acquireDeviceGPS();
-      }
-
       const token = tokenToUse || simulatedToken || qrData?.raw_token;
-      if (!token) {
-        throw new Error('Please enter or scan an active classroom QR token.');
-      }
+      if (!token) throw new Error('Please enter or scan an active classroom QR token.');
+      const coords = await acquireDeviceGPS();
 
       // 2. Transmit coordinates and session payload to backend attendance API (Requirement 6 & 7)
       const res = await verifyQRAttendance(token, currentUser.student_id || '5025088', {
@@ -298,7 +253,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
           borderRadius: '10px',
           border: '1px solid rgba(255, 255, 255, 0.1)'
         }}>
-          <button
+          {canBroadcast && <button
             onClick={() => setActiveTab('trainer')}
             style={{
               padding: '8px 16px',
@@ -313,7 +268,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
             }}
           >
             Trainer Broadcast View
-          </button>
+          </button>}
           <button
             onClick={() => setActiveTab('student')}
             style={{
@@ -333,7 +288,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
         </div>
       </div>
 
-      {activeTab === 'trainer' ? (
+      {canBroadcast && activeTab === 'trainer' ? (
         /* Trainer Screen Broadcast */
         <div style={{
           display: 'grid',
@@ -508,7 +463,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
                   </span>
                 </div>
                 <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '6px' }}>
-                  Prevents cellular tower / IP approximation spoofing. High precision device GPS required.
+                  The browser may use Wi-Fi or GPS. If accuracy stays low, try a GPS-enabled phone.
                 </p>
               </div>
             </div>
@@ -612,7 +567,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
 
                 <div style={{ background: 'rgba(0,0,0,0.3)', padding: '10px', borderRadius: '8px' }}>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '2px' }}>Signal Accuracy</div>
-                  <div style={{ color: deviceCoords ? '#34d399' : 'var(--text-muted)', fontWeight: 600, fontSize: '0.85rem' }}>
+                  <div style={{ color: deviceCoords ? (liveDistance === null ? '#fbbf24' : '#34d399') : 'var(--text-muted)', fontWeight: 600, fontSize: '0.85rem' }}>
                     {deviceCoords ? `±${deviceCoords.accuracy.toFixed(1)}m` : '---'}
                   </div>
                 </div>
@@ -632,7 +587,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
               </div>
 
               {/* Geofence Perimeter Verification Progress */}
-              {deviceCoords && (
+              {deviceCoords && liveDistance !== null && (
                 <div style={{
                   marginTop: '12px',
                   padding: '10px 12px',
@@ -648,7 +603,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
                     <>
                       <CheckCircle2 size={16} color="#10b981" />
                       <span style={{ color: '#6ee7b7' }}>
-                        <b>Perimeter Verified:</b> You are within the allowed {instConfig?.allowed_radius_meters || 50}m campus geofence boundary.
+                        <b>Within campus radius:</b> You are within the allowed {instConfig?.allowed_radius_meters || 50}m campus geofence boundary.
                       </span>
                     </>
                   ) : (
@@ -663,23 +618,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
               )}
 
               {/* GPS error message box */}
-              {gpsErrorMsg && (
-                <div style={{
-                  marginTop: '12px',
-                  padding: '10px 12px',
-                  borderRadius: '8px',
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                  color: '#fca5a5',
-                  fontSize: '0.82rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}>
-                  <AlertCircle size={16} color="#ef4444" style={{ flexShrink: 0 }} />
-                  <span>{gpsErrorMsg}</span>
-                </div>
-              )}
+
             </div>
 
             {/* QR Token Input */}
@@ -720,7 +659,7 @@ export const QRAttendanceView: React.FC<QRAttendanceViewProps> = ({
             >
               {isAcquiringGPS ? (
                 <>
-                  <Compass className="animate-spin" size={18} /> Acquiring Device GPS...
+                  <Compass className="animate-spin" size={18} /> Getting a fresh location (up to 15s)...
                 </>
               ) : isVerifying ? (
                 <>

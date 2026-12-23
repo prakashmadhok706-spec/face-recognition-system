@@ -45,3 +45,5 @@ students.csv
 .DS_Store
 Thumbs.db
 # Report-
+
+.venv/

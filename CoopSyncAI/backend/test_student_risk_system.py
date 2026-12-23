@@ -11,10 +11,17 @@ Verifies:
 
 import sys
 import os
-import json
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
+
+if __name__ == "__main__":
+    # Keep standalone training, assessments and feedback out of the project data.
+    sandbox = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    os.environ["DATABASE_URL"] = f"sqlite:///{sandbox.name}/risk.db"
+    os.environ["DATA_DIR"] = sandbox.name
+    os.environ["STORAGE_ROOT"] = sandbox.name
 
 from database import (
     SessionLocal, init_db, User, Attendance, Course, Certificate,
@@ -32,6 +39,11 @@ class TestStudentRiskSystem(unittest.TestCase):
         init_db()
         cls.db = SessionLocal()
         cls.client = TestClient(app)
+        if __name__ == "__main__":
+            for role in ("admin", "student"):
+                cls.db.add(User(name=f"Test {role}", role=role, student_id=f"QA-{role}",
+                                email=f"{role}@example.test", password_hash="!"))
+            cls.db.commit()
         admin_u = cls.db.query(User).filter(User.role.in_(["admin", "ncct_admin"])).first()
         token = create_access_token(
             user_id=admin_u.id if admin_u else 1,
@@ -177,14 +189,17 @@ class TestStudentRiskSystem(unittest.TestCase):
         self.assertIn("confusion_matrix", d6["model_metadata"])
 
         # 6. Educator Feedback
-        r7 = self.client.post("/api/risk/feedback", headers=self.headers, json={
-            "prediction_id": st_list[0]["id"],
-            "user_id": st_list[0]["user_id"],
+        feedback = {
+            "prediction_id": d3["risk_profile"]["prediction_id"],
+            "user_id": d3["student"]["id"],
             "reviewer_name": "Prof. Rajesh Sharma",
             "reviewer_role": "trainer",
             "actual_risk_status": "Accurate Risk",
             "comments": "Confirmed through classroom observation."
-        })
+        }
+        mismatch = self.client.post("/api/risk/feedback", headers=self.headers, json={**feedback, "user_id": -1})
+        self.assertEqual(mismatch.status_code, 404)
+        r7 = self.client.post("/api/risk/feedback", headers=self.headers, json=feedback)
         self.assertEqual(r7.status_code, 200)
         self.assertTrue(r7.json()["success"])
 

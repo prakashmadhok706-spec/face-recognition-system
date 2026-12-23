@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect } from 'react';
+import React, { useEffectEvent, Suspense, lazy, useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { LandingPage } from './components/LandingPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -55,16 +55,19 @@ export const App: React.FC = () => {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [systemHealth, setSystemHealth] = useState<any>(null);
 
+  const onCheckHealth = useEffectEvent(() => checkHealth());
+  const onRestoreAuthenticatedSession = useEffectEvent(() => restoreAuthenticatedSession());
+
   useEffect(() => {
-    checkHealth();
+    onCheckHealth();
     if (isAuthenticated && getAccessToken()) {
-      restoreAuthenticatedSession();
+      onRestoreAuthenticatedSession();
     }
-    const interval = setInterval(checkHealth, 15000);
+    const interval = setInterval(onCheckHealth, 15000);
     return () => clearInterval(interval);
   }, [isAuthenticated]);
 
-  const restoreAuthenticatedSession = async () => {
+  async function restoreAuthenticatedSession() {
     const profile = await fetchMyProfileApi();
     if (profile && profile.id) {
       setCurrentUser({
@@ -86,7 +89,7 @@ export const App: React.FC = () => {
     }
   };
 
-  const checkHealth = async () => {
+  async function checkHealth() {
     const health = await fetchHealth();
     if (health.status === 'healthy') {
       setIsOnline(true);
@@ -149,7 +152,7 @@ export const App: React.FC = () => {
         localStorage.removeItem('coopsync_offline_queue');
         alert(res.message);
       }
-    } catch (e) {
+    } catch {
       alert('Could not sync records. Backend may be offline.');
     } finally {
       setIsSyncing(false);
@@ -219,7 +222,7 @@ export const App: React.FC = () => {
         margin: '0 auto',
         padding: '28px 24px 60px 24px'
       }}>
-        <ErrorBoundary>
+        <ErrorBoundary key={activeTab}>
           <Suspense fallback={<div className="glass-card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading module...</div>}>
             {activeTab === 'dashboard' && <AnalyticsView currentUser={currentUser} setActiveTab={setActiveTab} />}
             {activeTab === 'attendance-records' && <AttendanceManagerView currentUser={currentUser} />}
