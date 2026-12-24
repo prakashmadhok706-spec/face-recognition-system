@@ -1,0 +1,51 @@
+CoopSync AI
+STUDENT PORTAL
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+My Analytics & Graphs
+My Performance AI
+My Courses
+Face AI Attendance
+QR Check-In
+Programmes
+My Certificates
+Job Board
+Student Directory
+AI Advisor
+LIVE SYNC
+Demo student
+STUDENT
+ID: 99001
+Exit Portal
+Academic Performance & Attendance Dashboard
+5TH SEMESTER • COMPUTER SCIENCE & ENGINEERING
+
+Logged in as: Demo student (ID: 99001). All metrics below are computed directly from database records.
+
+Examination Eligible
+100% (1/1 sessions)
+Overall Attendance
+100%
+1 / 1 Campus Sessions
+LMS Course Progress
+0%
+0 / 0 Enrolled Courses Completed
+Verified Credentials
+1 Issued
+Avg Assessment: 87.8%
+Top Job Match
+40% Match
+Computer Vision & AI Engineer (Demo)
+Session Attendance History
+Enrolled Course Completion (%)
+Not enrolled in any LMS courses yet.
+Verified Skills & Evidence
+0 VERIFIED
+No course-verified skills recorded yet. Complete a course (100%) to earn verified skills.
+Self-listed profile skills: Python, OpenCV, Machine Learning, React
+Job Skill Overlap (Database Listings)
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 1 Enrolled
+Enterprise Ready

@@ -1,572 +1,273 @@
-================================================================================
-             CoopSync AI -- MASTER PRESENTATION PLAYBOOK & SCRIPT
-      Smart India Hackathon 2026 | Problem Statement ID: SIH26087
-      Theme: Smart Education / Cooperative Digital Transformation
-================================================================================
-Target: Final Evaluation Stage, Grand Finale Jury Defense, Academic Viva & Expo.
-Role:   Presenter & Lead Developer (Single Presenter or Multi-Speaker Team).
-================================================================================
-
-
-TABLE OF CONTENTS:
---------------------------------------------------------------------------------
-PART 1:  EXECUTIVE SUMMARY & KEY NUMBERS TO MEMORIZE
-PART 2:  THE 10-MINUTE MASTER STAGE PRESENTATION SCRIPT (SLIDE-BY-SLIDE)
-PART 3:  THE 5-MINUTE RAPID-FIRE PITCH (EXPRESS ROUND)
-PART 4:  THE 2-MINUTE ELEVATOR PITCH (VIP / VISITING DIGNITARIES)
-PART 5:  LIVE DEMO PLAYBOOK & SCREEN NAVIGATION CHOREOGRAPHY
-PART 6:  SYSTEM ARCHITECTURE EXPLAINED FOR JURY INQUISITION
-PART 7:  UNIQUE SELLING PROPOSITIONS (USPs) & INNOVATION METRICS
-PART 8:  EMERGENCY CONTINGENCY & FAIL-SAFE DEMO SCRIPTS
-PART 9:  25+ TOUGH JUDGE QUESTIONS & HIGH-IMPACT DEFENSE RESPONSES
-PART 10: PRESENTATION DAY CHECKLIST & STAGE READINESS PROTOCOL
-================================================================================
-
-
-================================================================================
-PART 1: EXECUTIVE SUMMARY & KEY NUMBERS TO MEMORIZE
-================================================================================
-
-Keep these exact technical metrics and facts on the tip of your tongue:
-
-- Problem Statement ID     : SIH26087
-- Nodal Ministry / Body    : Ministry of Cooperation / NCCT (National Council for Cooperative Training)
-- Total Completed Modules  : 13 / 13 (100% Production Functional)
-- Computer Vision Algorithm: OpenCV LBPH (Local Binary Pattern Histogram) + Haar Cascade
-- Face Inference Latency   : < 5 milliseconds on commodity Dual-Core CPU (0% GPU required)
-- Model Size & Footprint   : ~15 MB XML model (`classifier.xml`), hot-reloaded dynamically
-- Confidence Formula       : Confidence = max(35.0, min(99.0, round(100 - (dist * 0.46), 1)))
-- Acceptance Threshold     : LBPH Confidence >= 65.0% (Distance <= 76.0); rejected if < 65%
-- Anti-Spoofing Operator   : Discrete Laplacian Variance (Texture score threshold > 45.0)
-- QR Code Security         : Rotating SHA-256 HMAC cryptographic token with 30-Second TTL
-- GPS Geofence Radius      : 50 meters (Haversine Great-Circle formula, max allowed accuracy 100m)
-- Web Retrain Burst Speed  : 50 facial frames in 6.5 seconds (130ms interval) across 5 poses
-- Certificate Engine       : ReportLab A4 vector PDF with dynamic live-database QR verification
-- Database Strategy        : SQLAlchemy 2.0 ORM (Dev: SQLite `coopsync.db` | Prod: PostgreSQL)
-- UI / Frontend Engine     : React 19 + TypeScript + Vite (Production build time: ~1.06s)
-- Containerization         : Docker & Docker Compose (Full-stack 1-command startup)
-
-
-================================================================================
-PART 2: THE 10-MINUTE MASTER STAGE PRESENTATION SCRIPT (SLIDE-BY-SLIDE)
-================================================================================
-
---------------------------------------------------------------------------------
-SLIDE 1: TITLE SLIDE (0:00 - 0:45)
---------------------------------------------------------------------------------
-Slide Visuals:
-- Project Logo: "CoopSync AI" with glowing biometric shield and cooperative wheel.
-- Subtitle: "AI-Enabled Cooperative ERP, Biometric Attendance & Employment Ecosystem"
-- Problem Statement: SIH26087 | Theme: Smart Education / Cooperative Digital Transformation
-- Presenter Details: Team Name, Institution, and Mentor Credentials.
-
-Exact Spoken Words:
-  "Respected judges, evaluators, and guests. Good morning/afternoon.
-   I am honored to present CoopSync AI — an enterprise-grade, AI-enabled Cooperative
-   ERP and Employment Ecosystem developed for Smart India Hackathon 2026 under Problem
-   Statement SIH26087.
-
-   Today, India is spearheading a massive cooperative revolution through the Ministry
-   of Cooperation's vision of 'Sahakar se Samriddhi'. Yet, our rural cooperative training
-   institutions remain shackled by manual paperwork, proxy attendance, forged credentials,
-   and disjointed employment pipelines.
-
-   CoopSync AI is our answer: a touchless, fraud-proof, edge-resilient ecosystem that
-   unifies biometric attendance, capacity building, verifiable certifications, and AI job
-   matching into a single cohesive platform. Let me show you how."
-(Pause 2 seconds, switch to Slide 2)
-
-
---------------------------------------------------------------------------------
-SLIDE 2: THE GROUND REALITY & CORE PROBLEMS (0:45 - 2:00)
---------------------------------------------------------------------------------
-Slide Visuals:
-- Four high-impact challenge cards with warning icons:
-  1. Proxy Attendance & Subsidies Leakage (Pen-and-paper registers, buddy punching)
-  2. Unverifiable Paper Certificates (Widespread diploma forgery)
-  3. Rural Hardware & Connectivity Bottlenecks (No GPUs, frequent power/net outages)
-  4. The Skill-to-Job Disconnect (Graduates unable to match with cooperative vacancies)
-
-Exact Spoken Words:
-  "When we analyzed ground conditions across regional cooperative institutes, we
-   identified four systemic failure points:
-
-   First — Proxy Attendance. In lecture halls and workshops, students sign registers for
-   absent friends, or manipulate basic RFID card readers. This falsifies compliance and
-   leaks government training subsidies.
-
-   Second — Credential Forgery. Completion diplomas are printed on plain paper without
-   cryptographic backing. Employers like AMUL, IFFCO, and cooperative banks spend weeks
-   manually verifying whether a certificate is authentic.
-
-   Third — Hardware & Connectivity Reality. Most rural training centers cannot afford
-   lakhs of rupees for NVIDIA GPU servers, and broadband frequently disconnects during classes.
-   Cloud-only deep learning systems collapse under these conditions.
-
-   And Fourth — The Employment Mismatch. Students complete courses, but recruiters have no
-   visibility into their real technical skills. There is no automated bridge between student
-   competence and institutional job openings.
-
-   CoopSync AI was engineered from the ground up to eliminate all four vulnerabilities."
-
-
---------------------------------------------------------------------------------
-SLIDE 3: SYSTEM ARCHITECTURE & 13 MODULES (2:00 - 3:30)
---------------------------------------------------------------------------------
-Slide Visuals:
-- Multi-tier Architecture Diagram:
-  [Client Layer: React 19 + TypeScript + Vite]
-        ↕ RESTful JSON API + Base64 Telemetry
-  [Backend Engine: Python FastAPI ASGI Server]
-        ├── Face Biometrics (Haar + LBPH + Laplacian Anti-Spoof)
-        ├── Dynamic QR Engine (SHA-256 HMAC + 30s TTL)
-        ├── Haversine GPS Geofencing Perimeter Engine
-        ├── Automated ReportLab Certificate Engine
-        ├── AI Skill-to-Job Matching Engine
-        └── Background Async Retraining Worker
-        ↕
-  [Data Tier: SQLAlchemy 2.0 ORM | SQLite / PostgreSQL | Offline LocalStorage]
-
-Exact Spoken Words:
-  "Here is our complete production architecture. CoopSync AI is not a loose collection of
-   scripts; it is an integrated 13-module micro-architecture:
-
-   At the client tier, we built a responsive React 19 application using TypeScript and
-   Vite, delivering a glassmorphism interface that compiles in just 1.06 seconds.
-
-   At the backend tier, we chose Python FastAPI running on Uvicorn ASGI. FastAPI provides
-   asynchronous non-blocking concurrency, automated Pydantic schema validation, and
-   interactive OpenAPI documentation.
-
-   Our computer vision pipeline utilizes OpenCV LBPH face recognition. We specifically
-   architected it to run entirely on standard commodity CPUs in under 5 milliseconds per
-   frame, eliminating the need for expensive GPUs.
-
-   We layered this with three critical security pillars:
-   1. Laplacian Variance anti-spoofing to reject 2D photos and screens.
-   2. Dynamic 30-second expiring QR codes with SHA-256 cryptographic signatures.
-   3. Authoritative server-side GPS geofencing utilizing the Haversine Great-Circle formula.
-
-   Let us move directly to our live system demonstration."
-
-
---------------------------------------------------------------------------------
-SLIDE 4: THE LIVE DEMO WALKTHROUGH (3:30 - 7:00)
---------------------------------------------------------------------------------
-(Switch projector screen to browser at http://localhost:5173. Follow Part 5 Demo Script below)
-Exact Spoken Words:
-  "Judges, everything you are seeing right now is running live on our local machine.
-   No mock data, no static videos.
-
-   [DEMO 1: FACE ATTENDANCE & ANTI-SPOOFING]
-   Let us open Face Attendance. Notice the camera initializes instantly. As I stand before
-   the camera, our Haar Cascade isolates the face, normalizes it to 200 by 200 pixels,
-   equalizes contrast, and runs LBPH prediction.
-   Instantly, you see: 'Puneet / Prakash - 88% Confidence - Live Face Verified'.
-   Now, watch what happens if I attempt to fool the system with a smartphone photo...
-   The Laplacian variance immediately calculates low texture variance, and the system
-   flags 'Spoof Detected: Texture Score 18.4' and refuses to mark attendance!
-
-   [DEMO 2: DYNAMIC 30-SECOND QR ATTENDANCE]
-   Now, suppose a classroom has 100 students entering simultaneously. The instructor clicks
-   'Generate QR'. Look at the animated circular countdown: 30 seconds, 29, 28...
-   This QR contains a SHA-256 cryptographic signature. If a student screenshots this and
-   shares it on WhatsApp, by the time their friend scans it, the token has expired.
-   Furthermore, each student can scan it exactly once per session, and our backend verifies
-   their phone's real GPS is within 50 meters of this room!
-
-   [DEMO 3: STUDENT ERP & WEB FACE ENROLLMENT]
-   In our Student ERP, we track academic profiles, tech stacks, and exam eligibility rings.
-   If attendance drops below 75%, an automated warning appears.
-   Even more powerful: our 'Register Student' modal features direct in-browser face enrollment.
-   It captures 50 samples in 6.5 seconds across 5 poses, and a background thread retrains
-   the LBPH model on the fly without restarting the server!
-
-   [DEMO 4: TAMPER-PROOF CERTIFICATES]
-   Here is a digital certificate generated by our Python ReportLab engine. Notice the
-   embedded QR code. When I scan it on my phone right now, it queries our live database
-   and verifies the candidate's name, grade, and serial number. A forged paper copy will
-   fail verification immediately.
-
-   [DEMO 5: AI PLACEMENT & ADVISOR]
-   Finally, our AI Employment Portal compares student ERP skills with job postings from
-   AMUL and IFFCO, generating real-time match scores like 94% Match, allowing one-click
-   applications. And our AI Advisor answers attendance and career queries in under 2ms."
-
-
---------------------------------------------------------------------------------
-SLIDE 5: INNOVATION, COMPARATIVE ADVANTAGES & USPs (7:00 - 8:30)
---------------------------------------------------------------------------------
-Slide Visuals:
-- Highlighting the 5 Core USPs:
-  1. Triple-Shield Attendance: Face Biometrics + 30s Dynamic QR + 50m Real GPS.
-  2. Zero Hardware Cost: Runs on any ₹20,000 desktop CPU without GPUs.
-  3. Fraud-Proof Credentials: Vector PDFs with public live-database QR verification.
-  4. Fault-Tolerant Offline Sync: Browser LocalStorage queue auto-syncs when online.
-  5. 1-Step In-Browser Enrollment: Zero desktop installations needed.
-
-Exact Spoken Words:
-  "Respected jury, what makes CoopSync AI superior to existing commercial tools?
-   First — Triple-Shield Protection. We do not rely on a single vulnerable factor. We
-   combine Face Biometrics, Cryptographic QR codes, and Haversine GPS Geofencing.
-   Second — Zero Expensive Hardware. While other teams propose heavy deep learning
-   models that demand ₹1.5 lakh GPU setups, our LBPH engine runs on standard institutional
-   desktops in under 5 milliseconds.
-   Third — Complete Rural Resilience. If a rural center loses internet during a storm,
-   attendance continues unhindered via our client-side offline queue and auto-syncs the
-   moment connectivity restores.
-   And Fourth — Holistic ERP. We didn't build just an attendance tracker; we built an
-   entire educational and employment lifecycle."
-
-
---------------------------------------------------------------------------------
-SLIDE 6: SCALING, FUTURE ROADMAP & CONCLUSION (8:30 - 10:00)
---------------------------------------------------------------------------------
-Slide Visuals:
-- Deployment & Roadmap Diagram:
-  - Phase 1 (Completed): Full Local Stack, Docker Compose, 13 Working Modules.
-  - Phase 2 (Ready): PostgreSQL Migration + Cloud Deployment on AWS / Render.
-  - Phase 3 (Expansion): WhatsApp / SMS Twilio alerts + State Cooperative Federation rollout.
-- Closing Quote: "Empowering Indian Cooperatives with Accessible, Fraud-Free AI."
-
-Exact Spoken Words:
-  "CoopSync AI is production-ready today. All 13 modules are containerized using Docker
-   Compose. Our database layer is managed by SQLAlchemy 2.0, meaning we can switch from
-   SQLite to enterprise PostgreSQL simply by changing a single environment variable.
-
-   For national scaling across 10,000+ societies, our roadmap incorporates Redis session
-   clustering and FAISS vector embeddings on GPU microservices.
-
-   To conclude: CoopSync AI eliminates proxy attendance, abolishes certificate forgery,
-   empowers students with transparent career matching, and brings digital dignity to
-   India's cooperative education sector.
-
-   Thank you, and we welcome your questions!"
-(Stand confidently, maintain eye contact, and invite judge questions)
-
-
-================================================================================
-PART 3: THE 5-MINUTE RAPID-FIRE PITCH (EXPRESS ROUND)
-================================================================================
-
-Use this script when judges allocate only 5 minutes total:
-
-- Minute 0:00 - 1:00 (The Hook & Problem):
-  "Respected judges, under Problem Statement SIH26087, we solved the critical challenge
-   plaguing cooperative institutions: proxy attendance, certificate fraud, and the
-   lack of digital skill-to-job matching. Existing systems fail because they require
-   costly GPUs and constant high-speed internet. CoopSync AI delivers an end-to-end,
-   CPU-optimized ERP that runs on basic institutional hardware."
-
-- Minute 1:00 - 3:00 (The Live Demo in 120 Seconds):
-  "Watch our live dashboard:
-   1. Face Attendance: Real-time OpenCV LBPH detects and recognizes students in under 5ms.
-      Hold up a photo — Laplacian variance anti-spoofing flags texture < 45 and blocks it.
-   2. Dynamic QR: Rotating 30-second token signed with SHA-256 HMAC stops screenshot sharing.
-   3. GPS Geofencing: Haversine algorithm ensures attendance is marked within the 50m campus.
-   4. Digital Certificates: ReportLab PDF with dynamic QR verified directly against our live DB.
-   5. AI Job Match: Calculates skill intersection and enables 1-click recruitment."
-
-- Minute 3:00 - 4:00 (Technical Architecture & Resilience):
-  "Our stack is Python FastAPI ASGI, React 19, and SQLAlchemy ORM. If the internet fails,
-   our offline queue saves scans locally and auto-syncs upon reconnect with backend GPS
-   revalidation. Adding new students takes 50 webcam frames in 6 seconds with background
-   asynchronous model retraining."
-
-- Minute 4:00 - 5:00 (Closing & Handover):
-  "CoopSync AI requires zero expensive hardware, is 100% functional across 13 modules,
-   and is ready for deployment across Indian cooperative institutes today. We are ready
-   for your questions."
-
-
-================================================================================
-PART 4: THE 2-MINUTE ELEVATOR PITCH (VIP / VISITING DIGNITARIES)
-================================================================================
-
-Use this when ministers, VIPs, or roving evaluators stop at your booth:
-
-  "Good day! This is CoopSync AI, built for Smart India Hackathon 2026, Problem
-   Statement SIH26087 for the Ministry of Cooperation and NCCT.
-
-   We have built a unified digital ERP that solves three national challenges:
-   1. It stops proxy attendance using Touchless Face Recognition and 30-second dynamic
-      QR codes backed by real-device GPS geofencing. It even detects photo spoofs!
-   2. It stops certificate forgery by generating tamper-proof PDFs with live QR
-      verification codes that anyone can scan on their phone.
-   3. It bridges the employment gap by using AI to match student classroom skills
-      with job openings in cooperative giants like AMUL and IFFCO.
-
-   Best of all: it runs on basic ₹20,000 desktop PCs without any GPU, and keeps working
-   even when the internet goes down. All 13 modules are 100% operational right here!"
-
-
-================================================================================
-PART 5: LIVE DEMO PLAYBOOK & SCREEN NAVIGATION CHOREOGRAPHY
-================================================================================
-
-Follow this exact order of actions on `http://localhost:5173`:
-
-ACTION 1: Dashboard Overview
-- Action: Open home screen. Point out the glassmorphism KPI cards.
-- Speech: "Here is our central dashboard showing real-time attendance ratios, active
-  courses, and placement statistics."
-
-ACTION 2: Live Face Recognition
-- Action: Click "Face Attendance". Allow webcam. Face the camera.
-- Observe: Circular scanning reticle, confidence badge (e.g. "88%"), green checkmark.
-- Speech: "The camera captures frames at 30 FPS, resizes to 200x200, equalizes contrast,
-  and predicts identity via LBPH in <5ms. Attendance is marked instantly."
-
-ACTION 3: Live Anti-Spoofing Demonstration (Crucial "WOW" Factor!)
-- Action: Hold up a smartphone displaying a static portrait photo in front of the webcam.
-- Observe: Red bounding box, status "Spoof Detected: Texture Score < 45.0".
-- Speech: "Watch this: when I present a phone screen, our Laplacian variance operator
-  detects the low micro-texture frequency of the display and rejects it immediately."
-
-ACTION 4: Dynamic 30-Second QR Code
-- Action: Click "QR Attendance" -> "Generate QR".
-- Observe: Animated circular timer counting down from 30 seconds.
-- Speech: "Each QR code is signed with a SHA-256 HMAC hash. After 30 seconds, this code
-  is mathematically invalidated. WhatsApp screenshots cannot be reused."
-
-ACTION 5: Student ERP & Web Face Enrollment
-- Action: Go to "Student ERP" -> Click "Register Student" -> Show "Web Face Biometrics".
-- Observe: 5-pose guided capture interface (Center, Left, Right, Up, Smile).
-- Speech: "Admins can onboard students directly in the browser. 50 samples are collected
-  in 6 seconds, and our background daemon thread retrains the LBPH model without downtime."
-
-ACTION 6: Verified Certificate Generation
-- Action: Open "Certificates" -> View a certificate -> Click Download PDF.
-- Observe: Elegant gold-bordered A4 diploma with embedded QR.
-- Speech: "Generated via Python ReportLab. Scanning this QR code performs an instant
-  cryptographic lookup against our live database, preventing forged credentials."
-
-ACTION 7: AI Job Placement & Advisor Chatbot
-- Action: Open "Employment Portal" -> Show "94% Match" badge -> Open "AI Advisor" and
-  click the quick chip: "How many attendance days do I have?".
-- Speech: "Our AI matches student tech stacks with live cooperative vacancies. And our
-  semantic advisor parses real database queries in under 2ms with zero cloud fees."
-
-
-================================================================================
-PART 6: SYSTEM ARCHITECTURE EXPLAINED FOR JURY INQUISITION
-================================================================================
-
-If a technical judge asks you to walk through the architecture:
-
-1. Request Pipeline:
-   Browser HTML5 Canvas -> Base64 JPEG -> FastAPI Router -> `face_engine.py` / `qr_engine.py`
-   -> Haversine GPS Validator -> SQLAlchemy 2.0 ORM -> SQLite (`coopsync.db`) -> JSON Response.
-
-2. Face Engine Architecture:
-   - Detection: `cv2.CascadeClassifier('haarcascade_frontalface_default.xml')`
-   - Preprocessing: `cv2.cvtColor(BGR2GRAY)` + `cv2.resize(200, 200)` + `cv2.equalizeHist()`
-   - Anti-Spoof: `cv2.Laplacian(face_roi, cv2.CV_64F).var() > 45.0`
-   - Classification: `cv2.face.LBPHFaceRecognizer.predict(face_roi)`
-   - Thresholding: Confidence >= 65.0% (Distance <= 76.0). Formula: `100 - (dist * 0.46)`.
-
-3. Dynamic QR Architecture:
-   - Secret Salt + UUIDv4 Session ID + Unix Expiry Timestamp.
-   - SHA-256 Hash Digest: `hashlib.sha256(f"{id}|{name}|{exp}|{SALT}".encode()).hexdigest()[:16]`
-   - Session Tracking: Thread-safe in-memory set preventing duplicate scans per student ID.
-
-4. Geofencing Engine:
-   - Mathematical model: Haversine Great-Circle metric ($R = 6,371,000\text{m}$).
-   - Authoritative backend validation guarding against missing coordinates, NaN/Inf,
-     accuracy degradation ($>100\text{m}$), and out-of-perimeter location ($>50\text{m}$).
-
-
-================================================================================
-PART 7: UNIQUE SELLING PROPOSITIONS (USPs) & INNOVATION METRICS
-================================================================================
-
-State these 5 USPs with immense conviction:
-
-USP 1: TRIPLE-TIER PROXY IMMUNITY
-  "We are the only platform combining Touchless Face Biometrics, Rotating 30-Second
-   Cryptographic QR Codes, and Real-Device GPS Geofencing. Bypassing one still leaves
-   two unbreakable barriers."
-
-USP 2: ZERO-GPU HARDWARE DEMOCRATIZATION
-  "Our LBPH computer vision engine achieves <5ms inference on basic ₹20,000 Dual-Core
-   institutional PCs. We democratize AI for the most remote cooperative society."
-
-USP 3: TAMPER-PROOF REVERSE-VERIFIABLE CERTIFICATES
-  "Every certificate generated is backed by a live database record accessible via a
-   scannable vector QR code, eliminating certificate fraud for employers."
-
-USP 4: OFFLINE-FIRST FAULT TOLERANCE
-  "Classroom attendance is never blocked by internet outages. LocalStorage queuing
-   buffers scans and automatically synchronizes with backend GPS revalidation upon reconnect."
-
-USP 5: INTEGRATED CAPACITY & RECRUITMENT PIPELINE
-  "We bridge learning and livelihood. Course enrollments automatically update student
-   ERP skills, which in turn feed our AI job-matching engine for 1-click hiring."
-
-
-================================================================================
-PART 8: EMERGENCY CONTINGENCY & FAIL-SAFE DEMO SCRIPTS
-================================================================================
-
-What to do and say if an unexpected hardware issue occurs during the presentation:
-
-SCENARIO 1: The room lighting is dark and the webcam fails to detect your face
-- What happens: Status shows "No face detected".
-- Contingency: Click the "Upload Face Image" fallback button on the UI, or step 1 foot
-  closer to the screen to utilize screen glow.
-- Spoken Failsafe: "Notice how our engine strictly requires clear facial features before
-  marking attendance. As I align with the camera, the histogram equalizer engages,
-  and recognition succeeds immediately."
-
-SCENARIO 2: Laptop webcam is locked by another background application
-- What happens: Browser says "Camera in use".
-- Contingency: Use our built-in endpoint `/api/attendance/launch-opencv-camera` which
-  launches the native Python Tkinter camera suite (`facedetector.py`).
-- Spoken Failsafe: "We anticipated operating system camera locks! CoopSync AI includes
-  a dual-runtime bridge that seamlessly activates our native OpenCV desktop subsystem."
-
-SCENARIO 3: The venue Wi-Fi disconnects mid-demo
-- What happens: Network disconnects.
-- Contingency: Do NOT panic. This is your best demonstration moment!
-- Spoken Failsafe: "Look at this — the Wi-Fi just dropped, and notice our system's reaction!
-  The Offline Attendance banner engages automatically. It saves scans in the browser's
-  encrypted local storage. When I reconnect the network, watch it auto-sync every record
-  to the database. This proves our rural resilience!"
-
-
-================================================================================
-PART 9: 25+ TOUGH JUDGE QUESTIONS & HIGH-IMPACT DEFENSE RESPONSES
-================================================================================
-
---------------------------------------------------------------------------------
-PROFILE 1: THE COMPUTER VISION / AI SPECIALIST
---------------------------------------------------------------------------------
-
-Q1: "Why did you use LBPH instead of a modern deep learning model like ArcFace or FaceNet?"
-A: "Respected Judge, engineering is about optimizing for real operational constraints.
-    Problem Statement SIH26087 targets rural cooperative training centers equipped with
-    basic Dual-Core PCs. FaceNet and ArcFace require dedicated GPUs, 500MB+ memory footprint,
-    and 200ms+ CPU latency. LBPH executes in under 5 milliseconds on CPU, requires zero GPU,
-    trains on 50 samples in ~1 second, and produces a lightweight 15MB model file.
-    Furthermore, our modular `FaceRecognitionEngine` class allows tier-1 institutions with
-    GPU clusters to swap in deep vector embeddings without altering our REST APIs."
-
-Q2: "Laplacian variance can be fooled by a high-resolution 4K tablet display. How do you defend against that?"
-A: "A high-resolution screen still has physical glass that causes specular glare and
-    reflections under ambient light, which distorts micro-texture variance below 45.
-    More importantly, CoopSync AI employs defense-in-depth:
-    1. The student must also be physically inside the 50-meter GPS campus perimeter.
-    2. Instructors can enforce Dynamic QR mode where the rotating token expires in 30 seconds.
-    3. Our architecture is designed to integrate Eye Aspect Ratio (EAR) blink detection
-       and random head-pose challenge-response as future firmware upgrades."
-
-Q3: "How does LBPH handle changes in facial hair, glasses, or aging?"
-A: "LBPH partitions the face into an 8x8 spatial grid of 64 independent local histograms.
-    If a student wears glasses or grows a beard, only the histograms for the eye or chin
-    cells change; the remaining forehead, nose, and cheek histograms remain consistent.
-    Furthermore, our web-based enrollment tool allows students to update their 50-frame
-    profile in 6 seconds whenever their appearance changes."
-
-
---------------------------------------------------------------------------------
-PROFILE 2: THE CYBERSECURITY & NETWORKING SPECIALIST
---------------------------------------------------------------------------------
-
-Q4: "Can a student spoof their GPS using a Fake GPS Android application?"
-A: "Fake GPS apps typically report synthetic 0.0m accuracy or abrupt teleportation jumps.
-    CoopSync AI enforces:
-    1. Maximum accuracy bounds: Any signal worse than ±100m or suspiciously perfect is flagged.
-    2. Dual-Factor Coupling: A fake GPS alone does nothing because attendance still requires
-       the student's physical face to pass live biometric recognition.
-    3. In enterprise deployments, the system cross-references device IP subnets and Wi-Fi
-       BSSID access points."
-
-Q5: "How do you prevent a replay attack where a student intercepts the network request?"
-A: "Every attendance submission requires a unique cryptographic signature. In QR mode,
-    the session expires in 30 seconds and tracks student IDs in a thread-safe `used_by` set.
-    Once an ID is recorded for that session, any replayed request returns HTTP 400:
-    'You have already scanned this session'. Additionally, daily database bounds prevent
-    multiple check-ins on the same calendar day."
-
-Q6: "How do you prevent SQL injection and cross-site scripting (XSS)?"
-A: "1. We use SQLAlchemy 2.0 ORM with parameterized prepared statements, preventing SQL injection.
-    2. FastAPI leverages Pydantic v2 schemas that enforce strict type validation on all inputs.
-    3. React automatically escapes JSX text expressions, preventing stored and reflected XSS."
-
-
---------------------------------------------------------------------------------
-PROFILE 3: THE COOPERATIVE INDUSTRY / GOVERNMENT EVALUATOR
---------------------------------------------------------------------------------
-
-Q7: "How does this benefit the Ministry of Cooperation and NCCT directly?"
-A: "CoopSync AI delivers complete institutional transparency:
-    1. Eliminates bogus enrollment and proxy attendance that waste government training funds.
-    2. Provides centralized real-time attendance analytics across all regional training units.
-    3. Guarantees certificate integrity for cooperative employers like AMUL and IFFCO.
-    4. Connects trained rural youth directly with cooperative job vacancies."
-
-Q8: "Will rural faculty and students struggle to operate this technology?"
-A: "We deliberately designed the interface with zero learning curve:
-    - For students: Simply stand before the screen for 2 seconds, or point a phone at the QR.
-    - For faculty: Click one single button to 'Generate QR'.
-    - For admins: Complete one-step student registration with guided facial prompts."
-
-Q9: "Is biometric attendance compliant with India's DPDP Act 2023?"
-A: "Yes. In our architecture:
-    1. We do not transmit or store unencrypted raw photos; LBPH operates on mathematical
-       histograms that cannot be reverse-engineered into facial likenesses.
-    2. Biometric telemetry is stored in secure local volumes with strict purpose limitation.
-    3. Multi-role RBAC ensures student records are accessible only by authorized administrators."
-
-
---------------------------------------------------------------------------------
-PROFILE 4: THE CLOUD & DEVOPS ARCHITECT
---------------------------------------------------------------------------------
-
-Q10: "Why SQLite instead of PostgreSQL?"
-A: "SQLite was chosen for local development, rapid evaluation, and standalone edge offline
-    deployments. However, our database layer is written entirely in SQLAlchemy 2.0 ORM.
-    Switching to enterprise PostgreSQL requires changing just ONE environment variable:
-    `DATABASE_URL=postgresql://user:pass@host:5432/coopsync`. Zero application code changes
-    are required."
-
-Q11: "How would you scale this to 100,000 students across 500 institutes?"
-A: "Our enterprise scaling architecture:
-    1. Database: AWS Aurora PostgreSQL cluster with PgBouncer connection pooling.
-    2. Caching: Distributed Redis cluster for active QR sessions and rate limiting.
-    3. Face Recognition: Dedicated GPU microservice cluster running Triton Inference Server
-       with FAISS vector search.
-    4. Storage: Amazon S3 with CloudFront CDN for certificate PDFs.
-    5. Orchestration: Kubernetes with Horizontal Pod Autoscaling based on request traffic."
-
-
-================================================================================
-PART 10: PRESENTATION DAY CHECKLIST & STAGE READINESS PROTOCOL
-================================================================================
-
-T-Minus 60 Minutes (Hardware & Environment Setup):
-[ ] Ensure laptop is plugged into AC power (do not rely on battery power management).
-[ ] Connect external webcam or verify built-in webcam lens is clean.
-[ ] Launch backend: `python -m uvicorn main:app --reload --port 8000` (in `backend/`).
-[ ] Launch frontend: `npm run dev` (in `frontend/`, port 5173).
-[ ] Open browser to `http://localhost:5173` and `http://localhost:8000/docs`.
-[ ] Test webcam recognition once to preload Haar cascade and classifier XML into RAM.
-[ ] Test QR generation once to initialize secret salt and session memory.
-[ ] Check projector resolution (1920x1080 recommended; adjust browser zoom to 90% if needed).
-
-T-Minus 15 Minutes (Mental & Vocal Readiness):
-[ ] Take three deep diaphragmatic breaths.
-[ ] Keep water bottle nearby.
-[ ] Memorize the Opening 30 Seconds verbatim (Part 2, Slide 1).
-[ ] Agree on speaker transitions if presenting as a team.
-
-Stage Delivery Golden Rules:
-1. Speak with energy and authority — you built a complete 13-module production system!
-2. Never apologize for technical constraints; frame every architectural decision as a
-   conscious engineering tradeoff solving Problem Statement SIH26087.
-3. Keep the live demo crisp — show results, not code syntax, unless specifically requested.
-4. If a judge interrupts with a question, smile, listen completely without interrupting,
-   and deliver a structured, evidence-backed answer.
-================================================================================
-                      END OF MASTER PRESENTATION PLAYBOOK
-================================================================================
+COOPSYNC AI  |  PRESENTATION AND DEMO GUIDE
+Smart India Hackathon 2026  |  SIH26087
+Smart Education and Cooperative Digital Transformation
+
+Pick the format before you start. The ten-minute version includes a live
+demo. The five-minute version uses one short demonstration. The two-minute
+pitch needs only a roster screenshot with all personal details removed.
+
+THE QUESTION TO ANSWER
+If two enrolled students approach the camera and the first comes back,
+can the trainer confirm exactly two correct attendance records?
+
+BEFORE THE ROOM OPENS
+
+[ ] Use an isolated demo database. A successful check-in in the regular
+    portal writes to the actual roster. Keep real student records off screen.
+[ ] Start the configured demo instance. For the standard local setup use
+    start_coopsync.bat from the repository root. Check the API at
+    http://127.0.0.1:8000/api/health and open http://localhost:5173/.
+[ ] Sign in as a trainer or administrator before sharing the screen.
+    Close notifications and hide credentials, tokens and exact coordinates.
+[ ] Ask two consenting volunteers to participate. Confirm both have active
+    student profiles and trained face samples linked to the right accounts.
+[ ] Check today's Attendance Roster. Select demo accounts without an entry
+    today. Record the starting count and expected IDs privately.
+[ ] Check camera permission, front lighting and framing. Close other apps
+    using the camera. Keep the Face AI tab visible while scanning.
+[ ] Prepare a redacted before-and-after roster and a recording of a rehearsal.
+    Label recorded examples clearly. Never count a replay as a live result.
+[ ] If showing QR separately, use a different demo student and a device
+    that can access the portal and provide a sufficiently accurate location.
+
+TEN MINUTES  |  SIX SLIDES
+Read the quoted lines aloud. Use the remaining time for the actions and
+brief pauses. If the demo stalls, switch to the backup after one retry.
+
+01    0:00-0:55    THE CLASSROOM QUESTION
+Visual    Three arrivals on a timeline, labelled A, B and A again.
+
+"Imagine a trainer opening a morning class. Asha checks in, Ravi follows,
+and Asha comes back because she missed the confirmation. Three visits.
+How many attendance records should the trainer see?"
+
+Pause for the audience. Reveal two expected rows using fictional names.
+
+"Two, one for each student today. That simple example gives us a test for
+CoopSync AI. We need to recognize the right people, handle a repeat visit
+and let the trainer see who still needs help. I'll show you how we check
+all three."
+
+02    0:55-2:00    WHAT THE TRAINER AND STUDENT SEE
+Visual    Trainer roster beside a student's course and certificate views.
+
+"On the trainer side, the day starts with a roster. Staff can take attendance
+and review students who may need support. On the student side, a learner can
+check in using QR, join a course, view a certificate and apply for a job
+using their profile."
+
+Point to the two roles. Show the path from enrollment to attendance.
+
+"Before the webcam can help, a trainer needs an enrolled student account
+with matching training samples. A camera can detect a face even when the
+system has no usable record for that person. That's why enrollment is the
+first thing I check when a student is missing."
+
+03    2:00-3:20    HOW A SCAN BECOMES A RECORD
+Visual    React interface -> FastAPI -> OpenCV -> attendance database.
+          Reveal two frame sequences, A / A / unclear and A / A / B.
+
+"The browser collects three frames. OpenCV locates a face and prepares a
+200 by 200 grayscale crop. LBPH compares local patterns in that crop with
+the enrolled examples. The displayed score comes from a distance measure.
+A score of 80 doesn't mean an 80 percent chance of being correct."
+
+Point to the first sequence, then the second.
+
+"Two matching results and one unclear frame can pass the identity check.
+A competing identity makes the sequence ambiguous, so we ask for another
+scan. A sharpness check helps reject blurry frames. A sharp photograph can
+still be sharp enough to pass that check."
+
+"Once we have a valid match, the server checks for an existing entry for
+that student today. Let's see how those decisions appear on screen."
+
+04    3:20-6:20    LIVE DEMO  |  A, B, A AGAIN
+Visual    Share the demo portal. Keep the expected results on a small card.
+
+3:20  Open Attendance Roster. Show today's starting records for A and B.
+      "I'll compare the final rows with this starting point. The session
+      counter only tells us how many new marks were made."
+
+3:45  Open Face AI. Enable the webcam and select Start continuous attendance.
+      "The trainer starts this once. Each student waits for a result and
+      steps aside. We keep one face in view at a time."
+
+4:05  Invite A, then B. Wait for each result before inviting the next person.
+      Read the actual status aloud. If a scan fails, improve the lighting
+      and retry once. Record unresolved cases for the final comparison.
+
+4:55  Invite A back. "We expect the same daily record to remain in place."
+      Watch for the repeat result. Avoid predicting success before checking.
+
+5:25  Select Stop continuous attendance, then Refresh Roster. Open Attendance
+      Roster and compare each expected ID with today's rows.
+
+      Expected for a clean start       A = 1 row     B = 1 row
+      Expected new records             2
+      Unexpected IDs                   none
+
+      If correct, say "Both expected students appear once. The return visit
+      added no extra row in this run."
+
+      If different, say "Here is the discrepancy. I'll check which ID was
+      saved and which scan needs review before confirming attendance."
+
+6:05  Stop the camera or leave the camera view. Return to the slides.
+      "Now let's look at a second way to check in."
+
+05    6:20-8:10    QR, LOCATION AND FOLLOW-UP
+Visual    Draw two separate checks. Show a location uncertainty circle
+          beside the permitted campus radius. Use fictional coordinates.
+
+"A trainer can display a temporary QR code. The default lifetime is thirty
+seconds. In the student QR workflow, the browser also requests a location.
+We ask two questions. How precise is that reading? How far is the reported
+position from the configured campus point?"
+
+"The accuracy limit is 100 metres. The allowed distance is 50 metres.
+On our laptop the reported uncertainty was roughly 127 to 146 metres.
+That reading failed the accuracy check. It didn't establish that the
+student was outside campus."
+
+Show a labelled simulated example of accuracy improving from 146 m to 5 m.
+
+"We tested the retry path with controlled readings. A sufficiently precise
+in-range reading passed in that test. A successful live location check on
+the laptop remains unverified."
+
+Switch to an anonymized Early Warning AI example.
+
+"After attendance, a trainer can review a risk flag, inspect the explanation
+and record an intervention. The model was evaluated on synthetic examples.
+We would need real outcomes before claiming it predicts student performance
+in this institute."
+
+06    8:10-10:00    EVIDENCE AND NEXT STEPS
+Visual    Three rows headed Live webcam, Stored samples and Roster review.
+
+"In the final well-lit webcam run, one enrolled volunteer matched correctly
+in nine out of nine scans. A dimmer attempt produced no clear detection.
+Those results show why lighting matters and why we need more volunteers."
+
+"We also replayed stored samples for three IDs in sequence. That let us
+test how continuous mode handles successive records. In a separate live
+roster review, there was one existing entry, zero new marks and no duplicate
+rows. We didn't have a confirmed participant list for that session, so we
+couldn't establish who was missed."
+
+Point back to the opening timeline. Report today's demo separately.
+
+"My next test would use a known attendance list, repeat visits, volunteers
+who aren't enrolled and several lighting conditions. I'd count wrong
+identities, missed students and extra rows separately. I'd also enforce
+one record per student per day in the database so two devices can't create
+a duplicate at the same time."
+
+"The question we started with was how many rows three visits should create.
+The trainer should be able to answer that by checking the two names and
+their records. That's the result I want this system to make easy to verify."
+
+FIVE MINUTES  |  ONE DEMONSTRATION
+
+0:00-0:45  Show slide 1.
+"Two students come to class. One walks back to the camera to check whether
+attendance was saved. The trainer should find exactly one entry for each
+student today. CoopSync AI connects that classroom task with course progress,
+certificates and placement support. I'll focus on how a trainer verifies
+the attendance result."
+
+0:45-1:30  Show slide 3.
+"We capture three frames and compare the face in each with enrolled samples.
+Two matches must agree, and a competing identity stops the decision. The
+server then checks the student's daily record. The score is a similarity
+measure. Poor lighting or missing enrollment can still prevent a match."
+
+1:30-3:25  Show the starting roster, start continuous mode and run A, B, A.
+"The trainer starts the camera once. Watch the result after each visit.
+I'll stop scanning and compare the saved rows with the expected list."
+
+Stop, refresh and report the actual results. With only one volunteer,
+demonstrate A twice and explicitly limit the conclusion to repeat handling.
+
+3:25-4:15  Show slide 5.
+"QR check-in is another option. The code expires and the location reading
+has to be precise enough and inside the allowed area. Our laptop returned
+a location too uncertain to accept. A controlled test showed the retry
+working when a better reading arrived. The live laptop test is still open."
+
+4:15-5:00  Show slide 6.
+"One volunteer matched in nine of nine well-lit scans. Our three-student
+sequence used stored samples. To evaluate a full classroom, I'd compare
+the saved roster with a known list and count wrong matches, missed students
+and duplicates independently. The trainer needs to know exactly which
+records require follow-up."
+
+TWO MINUTES  |  NO LIVE SETUP
+
+"Imagine two students checking in before class. One comes back because
+they didn't see the confirmation. Three visits should produce two daily
+attendance records. That's the example we use to explain CoopSync AI.
+
+A trainer opens Face AI and starts continuous attendance once. Students
+approach one at a time. The system compares three camera frames with
+enrolled face samples. At least two matches must agree, and a conflicting
+identity stops the scan. The trainer can then compare the saved roster
+with the students who actually attended.
+
+Students also have a QR option. It checks a temporary code and the device's
+reported location. During testing our laptop's location was too imprecise
+to accept. We demonstrated recovery with simulated readings and still need
+a successful live test on a suitable device.
+
+In a well-lit webcam test, one volunteer matched correctly in nine scans.
+We separately replayed samples for three students to check the sequence.
+A larger classroom trial would tell us how often the system misses someone
+or chooses the wrong identity.
+
+The same portal supports courses, certificates, trainer follow-up and job
+applications. For today's example, the most useful evidence is the roster.
+Can the trainer find both expected students exactly once and resolve any
+missing record? That's the test we'd repeat before a wider rollout."
+
+DEMO RECOVERY CARD
+
+Camera unavailable    Check permission and close competing camera apps.
+                      If still blocked, show the labelled rehearsal.
+No clear face         Improve front lighting. Center one face. Retry once.
+No new mark           Check today's existing row, account mapping and scan
+                      status. A repeat and a missed scan need different action.
+Wrong identity        Stop scanning. Preserve the discrepancy for review.
+                      Have authorized staff verify any correction.
+Location rejected     Read the accuracy estimate before discussing distance.
+                      Never loosen the limits just to pass a demonstration.
+QR expired            Trainer Broadcast View > Refresh Token Now. Use the
+                      new code in the student view. Keep the token private.
+Network unavailable   Show the backup. Confirm the roster after reconnecting
+                      before claiming that any pending change was saved.
+
+PANEL QUESTIONS  |  SEE INTERVIEW_QUESTIONS.txt FOR FULL ANSWERS
+
+Why this stack?          Q4, Q6-Q9     Trace one scan through the system.
+Can a photo pass?        Q10           Blur checks cannot prove liveness.
+Can a crowd check in?    Q11-Q13       Demonstrate one person at a time.
+What if two PCs scan?    Q15-Q16       Explain the concurrent write risk.
+How accurate is it?      Q17-Q18       Name the sample size and conditions.
+How is a face added?     Q19-Q20       Discuss enrollment and retraining.
+Does QR require GPS?     Q21-Q26       Explain precision and distance.
+How do courses work?     Q27-Q28       Show completion and verification.
+Is the risk model real?  Q29-Q31       Distinguish training from field use.
+How are jobs ranked?     Q32-Q33       Explain skill matching and advice.
+Can it scale safely?     Q34-Q38       Cover outages, privacy and evaluation.
+
+TEAM HANDOFFS
+Solo       Keep the roster comparison card next to your screen.
+Two        Speaker 1 covers slides 1-3. Speaker 2 runs the demo and slide 5.
+           Speaker 1 returns for evidence and questions.
+Three      Split slides 1-2, slides 3-4 and slides 5-6. Keep one person in
+           control of the demo computer throughout.
+
+FINAL REHEARSAL
+Use INTERVIEW_QUESTIONS_SHORT.txt for a last-minute review. Time one clean
+run and one failed scan. Replace expected counts with observed counts when
+speaking. End screen sharing before returning to personal or student data.

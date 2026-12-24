@@ -7,6 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 
+from app.services.course_syllabus import playlist_id, syllabus
 from app.schemas import CreateCourseRequest, ModuleProgressUpdateRequest
 from auth.dependencies import get_current_user as auth_get_current_user
 from auth.permissions import require_role
@@ -21,69 +22,6 @@ from database import (
 )
 
 router = APIRouter(tags=["LMS & Courses"])
-
-
-def _get_default_course_modules(course_title: str) -> list[tuple[int, str]]:
-    tl = (course_title or "").lower()
-    if "dsa" in tl or "data structure" in tl:
-        return [
-            (1, "Asymptotic Complexity Analysis & C++/Java STL Containers"),
-            (2, "Linear Structures: Linked Lists, Stacks, Queues & Monotonic Stacks"),
-            (3, "Trees, Binary Search Trees, Heaps & Priority Queues"),
-            (4, "Advanced Graph Algorithms: BFS, DFS, Dijkstra & Kruskal"),
-            (5, "Dynamic Programming, Memoization & LeetCode Hard Patterns"),
-        ]
-    if "operating system" in tl or "os" in tl:
-        return [
-            (1, "Operating System Architecture, Kernel Modes & POSIX System Calls"),
-            (2, "CPU Scheduling Algorithms, Context Switching & Process Lifecycle"),
-            (3, "Concurrency, Semaphores, Mutex Locks & Deadlock Avoidance"),
-            (4, "Virtual Memory, Multi-level Paging & Page Replacement Algorithms"),
-            (5, "File System Implementation, Disk Scheduling & Linux VFS"),
-        ]
-    if "database" in tl or "dbms" in tl or "sql" in tl:
-        return [
-            (1, "Relational Model, ER Diagrams & Normalization (1NF to BCNF)"),
-            (2, "PostgreSQL Advanced Queries: Joins, Window Functions & CTEs"),
-            (3, "ACID Properties, Transaction Concurrency & Isolation Levels"),
-            (4, "B-Tree & Hash Indexing, EXPLAIN Query Plans & Sharding"),
-            (5, "NoSQL Distributed Systems: MongoDB, Redis Caching & CAP Theorem"),
-        ]
-    if "vision" in tl or "biometric" in tl or "opencv" in tl:
-        return [
-            (1, "Computer Vision Core: OpenCV Image Filters, Haar Cascades & LBPH"),
-            (2, "Biometric Anti-Spoofing: Laplacian Texture Frequency & Liveness Analysis"),
-            (3, "Neural Networks: Forward Propagation, Cross-Entropy Loss & Backprop"),
-            (4, "Convolutional Neural Networks (CNNs) & FaceNet Feature Embeddings"),
-            (5, "Production Edge Inference & FastAPI Biometrics Microservices"),
-        ]
-    if "cooperative" in tl or "governance" in cat_or_title(tl):
-        return [
-            (1, "Principles of Cooperation & Evolution of Indian Cooperative Societies"),
-            (2, "Multi-State Co-operative Societies (MSCS) Act 2002 & NCCT Norms"),
-            (3, "Democratic Governance, Board Leadership & Member Financial Equity"),
-            (4, "Statutory Audit, Accounting Standards & Cooperative Compliance"),
-            (5, "Digital Transformation & Technology Modernization in Cooperatives"),
-        ]
-    if "supply chain" in tl or "iot" in tl or "agri" in tl:
-        return [
-            (1, "Agri-Cooperative Logistics Architecture & Cold Chain Operations"),
-            (2, "IoT Sensor Gateways, Telemetry & Real-Time Warehouse Telematics"),
-            (3, "Automated Milk & Grain Collection Systems with Edge Computing"),
-            (4, "Inventory Optimization, Batch Traceability & Quality Standards"),
-            (5, "Decentralized Cooperative Distribution Networks & Analytics"),
-        ]
-    return [
-        (1, f"{course_title} - Module 1: Foundational Principles & Core Concepts"),
-        (2, f"{course_title} - Module 2: Applied Methodologies & Practical Tooling"),
-        (3, f"{course_title} - Module 3: Intermediate Architecture & Hands-on Lab"),
-        (4, f"{course_title} - Module 4: Advanced Workflows & Industry Best Practices"),
-        (5, f"{course_title} - Module 5: Capstone Implementation & Performance Assessment"),
-    ]
-
-
-def cat_or_title(tl: str) -> bool:
-    return "management" in tl
 
 
 def _derive_skills_for_course(course: Course) -> list[str]:
@@ -147,7 +85,7 @@ def get_courses(
     current_user: User = Depends(auth_get_current_user),
     db: Session = Depends(get_db),
 ):
-    return (
+    courses = (
         db.query(Course)
         .order_by(Course.id.asc())
         .offset(max(0, skip))
@@ -156,13 +94,40 @@ def get_courses(
     )
 
 
+    progress = dict(db.query(CourseEnrollment.course_id, CourseEnrollment.progress_percentage)
+                    .filter_by(student_id=current_user.id).all())
+    return [{**{col.name: getattr(course, col.name) for col in Course.__table__.columns},
+             "progress_percentage": progress.get(course.id, 0)} for course in courses]
+
+
+@router.get("/api/courses/{course_id}/syllabus")
+def get_syllabus(course_id: int, current_user: User = Depends(auth_get_current_user),
+                 db: Session = Depends(get_db)):
+    course = db.get(Course, course_id)
+    if not course:
+        raise HTTPException(404, "Course not found")
+    modules = syllabus(db, course)
+    enrollment = db.query(CourseEnrollment).filter_by(student_id=current_user.id, course_id=course_id).first()
+    done = set()
+    if enrollment:
+        done = {row.module_id for row in db.query(CourseModuleProgress).filter_by(
+            enrollment_id=enrollment.id, is_completed=True)}
+    db.commit()
+    return [{"is_completed": item["module_id"] in done, **item} for item in modules]
+
+
 @router.post("/api/courses")
 def create_course(
     req: CreateCourseRequest,
     current_user: User = Depends(require_role("admin", "ncct_admin", "trainer")),
     db: Session = Depends(get_db),
 ):
-    yt_link = req.youtube_url or ("https://www.youtube.com/results?search_query=" + "+".join(req.title.split()))
+    yt_link = (req.youtube_url or "").strip()
+    if yt_link and not re.match(r"^https?://", yt_link, re.I):
+        raise HTTPException(422, "Enter an HTTP or HTTPS link.")
+    key = playlist_id(yt_link)
+    if key:
+        yt_link = f"https://www.youtube.com/playlist?list={key}"
 
     thumb = (req.thumbnail or "").strip()
     if not thumb:
@@ -180,10 +145,15 @@ def create_course(
         description=req.description,
         youtube_url=yt_link,
         thumbnail=thumb,
-        modules_count=5,
+        modules_count=1 if yt_link else 0,
         enrolled_count=0,
     )
     db.add(new_course)
+    db.flush()
+    if key:
+        videos = syllabus(db, new_course)
+        if not req.thumbnail:
+            new_course.thumbnail = videos[0]["thumbnail"]
     db.commit()
     db.refresh(new_course)
     return new_course
@@ -219,6 +189,7 @@ def enroll_course(
             },
         }
 
+    modules = syllabus(db, course)
     enrollment = CourseEnrollment(
         student_id=current_user.id,
         course_id=course.id,
@@ -226,19 +197,19 @@ def enroll_course(
         enrollment_status="Enrolled",
         progress_percentage=0.0,
         completed_modules=0,
-        total_modules=5,
+        total_modules=len(modules),
         started_at=datetime.utcnow(),
         last_accessed_at=datetime.utcnow(),
     )
     db.add(enrollment)
     db.flush()
 
-    for mod_id, mod_title in _get_default_course_modules(course.title):
+    for item in modules:
         db.add(
             CourseModuleProgress(
                 enrollment_id=enrollment.id,
-                module_id=mod_id,
-                module_title=mod_title,
+                module_id=item["module_id"],
+                module_title=item["title"],
                 is_completed=False,
                 time_spent_minutes=0,
             )
@@ -372,31 +343,20 @@ def update_module_progress(
     ).first()
 
     if not mod:
-        mod = CourseModuleProgress(
-            enrollment_id=enrollment.id,
-            module_id=module_id,
-            module_title=f"Module {module_id}",
-            is_completed=req.is_completed,
-            score=req.score,
-            time_spent_minutes=req.time_spent_minutes or 0,
-            completed_at=datetime.utcnow() if req.is_completed else None,
-        )
-        db.add(mod)
-    else:
-        mod.is_completed = req.is_completed
-        mod.completed_at = datetime.utcnow() if req.is_completed else None
-        if req.time_spent_minutes:
-            mod.time_spent_minutes = (mod.time_spent_minutes or 0) + req.time_spent_minutes
-        if req.score is not None:
-            mod.score = req.score
-
+        raise HTTPException(404, "Module not found in this enrollment")
+    mod.is_completed = req.is_completed
+    mod.completed_at = datetime.utcnow() if req.is_completed else None
+    if req.time_spent_minutes:
+        mod.time_spent_minutes = (mod.time_spent_minutes or 0) + req.time_spent_minutes
+    if req.score is not None:
+        mod.score = req.score
     db.flush()
 
     all_mods = db.query(CourseModuleProgress).filter(
         CourseModuleProgress.enrollment_id == enrollment.id
     ).all()
     completed_count = sum(1 for m in all_mods if m.is_completed)
-    total_count = max(len(all_mods), enrollment.total_modules or 5)
+    total_count = len(all_mods)
 
     enrollment.completed_modules = completed_count
     enrollment.total_modules = total_count
@@ -404,7 +364,8 @@ def update_module_progress(
     enrollment.last_accessed_at = datetime.utcnow()
 
     awarded_skills = []
-    if enrollment.progress_percentage >= 100.0:
+    enrollment.completed_at = None
+    if completed_count == total_count:
         enrollment.enrollment_status = "Completed"
         enrollment.completed_at = datetime.utcnow()
         awarded_skills = _award_verified_course_skills(current_user, enrollment.course, db)

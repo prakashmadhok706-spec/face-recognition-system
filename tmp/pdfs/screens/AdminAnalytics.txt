@@ -1,0 +1,66 @@
+CoopSync AI
+ADMIN PORTAL • NCCT
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+Analytics
+Attendance Roster
+Early Warning AI
+Face AI
+QR Attendance
+Programmes
+Student ERP
+Courses
+Certificates
+Job Portal
+AI Advisor
+LIVE SYNC
+Demo admin
+ADMIN
+ID: ADM998
+Exit Portal
+Cooperative ERP Intelligence & Analytics
+LIVE DATABASE TELEMETRY
+
+Real-time institutional KPIs calculated strictly from SQL aggregations across users, enrollments, assessments, attendance, and placements.
+
+Export Attendance CSV
+Total / Active Students
+1 / 0 active
+Faculty / Trainers: 0
+Overall Attendance
+0%
+Present Today: 0 (0%)
+Course Completion
+0%
+0 / 0 Enrollments (3 Courses)
+Placements & Certs
+0%
+Apps: 0 (Hired: 0) • Certs: 1
+Academic & Risk Health
+0% Avg
+At-Risk: 0 • Institutional Index: 0%
+Early Warning & Risk Prediction (0 High-Risk Flagged)
+
+Statistical risk scoring computed from attendance, assessments, and LMS enrollments.
+
+Open Early Warning Dashboard →
+5-Day Attendance Trend
+Department Enrollment
+Job Market In-Demand Skills (Computed from Database Job Listings)
+Python
+100% (2 jobs)
+OpenCV
+50% (1 jobs)
+PyTorch
+50% (1 jobs)
+FastAPI
+50% (1 jobs)
+Computer Vision
+50% (1 jobs)
+PostgreSQL
+50% (1 jobs)
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 10 Enrolled
+Enterprise Ready

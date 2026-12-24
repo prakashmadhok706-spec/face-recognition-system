@@ -16,7 +16,7 @@ import {
   Briefcase
 } from 'lucide-react';
 import { UserProfile } from '../types';
-import { loginUserApi, registerUserApi } from '../api';
+import { clearAuthTokens, getAccessToken, loginUserApi, registerUserApi } from '../api';
 
 interface LandingPageProps {
   allUsers: UserProfile[];
@@ -75,9 +75,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     setErrorMessage(null);
 
     try {
-      const res = await loginUserApi(identifier.trim(), password.trim());
+      const res = await loginUserApi(identifier.trim(), password);
       
-      if (res && res.user) {
+      if (res?.user && res.access_token && getAccessToken() === res.access_token) {
         const matchedUser: UserProfile = {
           id: res.user.id,
           student_id: res.user.student_id,
@@ -151,20 +151,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       });
 
       if (res && res.success && res.user) {
-        const newUser: UserProfile = {
-          id: res.user.id,
-          student_id: res.user.student_id,
-          roll_number: '',
-          name: res.user.name,
-          email: res.user.email,
-          role: res.user.role,
-          department: res.user.department || 'Cooperative Administration',
-          semester: res.user.semester || '',
-          degree: res.user.degree || '',
-          skills: res.user.skills || '',
-          avatar: res.user.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
-        };
-        onLoginSuccess(newUser, 'dashboard');
+        // Registration creates the account but only login issues session tokens.
+        const session = await loginUserApi(res.user.email, signupPassword);
+        setSignupPassword('');
+        setSignupConfirm('');
+        if (!session?.access_token || getAccessToken() !== session.access_token ||
+            session.user?.id !== res.user.id || session.user.role !== role) {
+          clearAuthTokens();
+          setIdentifier(res.user.email);
+          setPassword('');
+          setAuthMode('signin');
+          setErrorMessage('Account created. Please sign in to open your dashboard.');
+          return;
+        }
+        onLoginSuccess(session.user, 'dashboard');
       } else {
         setErrorMessage(res?.detail || res?.message || 'Registration failed. Please try again.');
       }

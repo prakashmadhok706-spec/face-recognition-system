@@ -1,0 +1,96 @@
+CoopSync AI
+ADMIN PORTAL • NCCT
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+Analytics
+Attendance Roster
+Early Warning AI
+Face AI
+QR Attendance
+Programmes
+Student ERP
+Courses
+Certificates
+Job Portal
+AI Advisor
+LIVE SYNC
+Demo admin
+ADMIN
+ID: ADM998
+Exit Portal
+Cooperative Employment & AI Placement Portal
+VERIFIED SKILL MATCHING
+
+Persistent placement tracking between trained cooperative students, verified employers, and administrators.
+
+Post New Job
+Active Profile (admin):
+
+Demo admin
+
+Computer Vision & AI Engineer (Demo)
+SAMPLE / DEMO
+
+National Cooperative Development Corp (Sample)
+
+40%
+SKILL OVERLAP
+
+[DEMO LISTING] Sample position for testing edge biometric authentication and placement matching.
+
+New Delhi (Hybrid)
+₹8.0 - 12.0 LPA
+Full-time (Open)
+Deadline: 2027-12-31
+Python
+OpenCV
+PyTorch
+FastAPI
+Computer Vision
+Remove Listing
+IoT Edge Solutions Apprentice (Demo)
+SAMPLE / DEMO
+
+Agri-Coop Smart Tech Division (Sample)
+
+20%
+SKILL OVERLAP
+
+[DEMO LISTING] Sample apprenticeship for cooperative warehouse telemetry and cold chain tracking.
+
+Gurugram (On-site)
+₹30,000 / month stipend
+Cooperative Apprentice (Open)
+Deadline: 2027-12-15
+Embedded C
+Python
+MQTT
+Sensors
+IoT
+Remove Listing
+Cooperative Operations & ERP Analyst (Demo)
+SAMPLE / DEMO
+
+Cooperative Milk Federation (Sample)
+
+0%
+SKILL OVERLAP
+
+[DEMO LISTING] Sample role for testing cooperative supply chain analytics and attendance compliance.
+
+Anand, Gujarat
+₹6.5 - 9.5 LPA
+Full-time (Open)
+Deadline: 2027-11-30
+PostgreSQL
+SQLAlchemy
+Business Intelligence
+ERP Systems
+Remove Listing
+Candidate Applications Review Queue
+No applications recorded yet.
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 2 Enrolled
+Enterprise Ready

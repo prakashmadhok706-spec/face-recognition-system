@@ -69,11 +69,13 @@ export async function refreshAccessTokenApi(): Promise<boolean> {
       body: JSON.stringify({ refresh_token: rToken }),
     });
     if (!res.ok) {
-      clearAuthTokens();
+      if ((res.status === 401 || res.status === 403) && getRefreshToken() === rToken) {
+        clearAuthTokens();
+      }
       return false;
     }
     const data = await safeJson(res);
-    if (data && data.access_token) {
+    if (data && data.access_token && getRefreshToken() === rToken) {
       setAuthTokens(data.access_token);
       return true;
     }
@@ -95,6 +97,7 @@ export async function logoutUserApi(): Promise<void> {
 
 // Centralized authenticated fetch wrapper: auto-attaches Bearer token and handles refresh
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  const session = getRefreshToken();
   const customHeaders = (init?.headers as Record<string, string>) || {};
   const mergedHeaders = getAuthHeaders(customHeaders);
   const response = await fetch(input, {
@@ -103,13 +106,20 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
   });
 
   if (response.status === 401 && !input.includes('/auth/')) {
+    // A pending request must never be replayed under a different account.
+    if (session !== getRefreshToken()) return response;
     const refreshed = await refreshAccessTokenApi();
-    if (refreshed) {
+    if (refreshed && session === getRefreshToken()) {
       const retryHeaders = getAuthHeaders(customHeaders);
-      return await fetch(input, {
+      const retry = await fetch(input, {
         ...init,
         headers: retryHeaders,
       });
+      if (retry.status !== 401 || session !== getRefreshToken()) return retry;
+      clearAuthTokens();
+    }
+    if (!getRefreshToken() && (!getAccessToken() || mergedHeaders.Authorization === getAuthHeaders().Authorization)) {
+      window.dispatchEvent(new Event('coopsync:session-expired'));
     }
   }
   return response;
@@ -198,6 +208,9 @@ export async function generateQRAttendance() {
       method: 'POST',
     });
     const data = await safeJson(res);
+    if (res.status === 401) {
+      return { success: false, error: 'Please sign in again to generate an attendance QR code.' };
+    }
     if (!res.ok || !data?.qr_base64) {
       return {
         success: false,
@@ -330,13 +343,21 @@ export async function fetchCourses(): Promise<CourseItem[]> {
   });
 }
 
-export async function createCourse(courseData: any) {
+export async function createCourse(courseData: Partial<CourseItem>): Promise<CourseItem> {
   const res = await apiFetch(`${API_BASE}/courses`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(courseData),
   });
-  return await res.json();
+  const saved = await safeJson(res);
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) throw new Error(courseRequestError(res.status));
+    throw new Error(typeof saved?.detail === 'string' ? saved.detail : 'Course could not be saved. Check the fields and try again.');
+  }
+  if (!Number.isInteger(saved?.id) || typeof saved.title !== 'string') {
+    throw new Error('Save could not be confirmed. Check All Courses before trying again.');
+  }
+  return saved;
 }
 
 export async function fetchCertificates(studentName?: string) {

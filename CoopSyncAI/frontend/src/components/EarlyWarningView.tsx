@@ -965,14 +965,16 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Filter size={14} color="var(--text-muted)" />
             <select
+              aria-label="Risk tier"
               value={selectedRiskFilter}
               onChange={(e) => setSelectedRiskFilter(e.target.value)}
-              className="glass-card"
               style={{
                 padding: '6px 12px',
                 color: '#f8fafc',
+                backgroundColor: '#131b31',
+                colorScheme: 'dark',
                 fontSize: '0.82rem',
-                border: '1px solid rgba(255,255,255,0.1)',
+                border: '1px solid rgba(148,163,184,0.55)',
                 borderRadius: '8px',
                 cursor: 'pointer'
               }}
@@ -987,14 +989,16 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
           {/* Department Filter */}
           {uniqueDepts.length > 0 && (
             <select
+              aria-label="Department"
               value={selectedDeptFilter}
               onChange={(e) => setSelectedDeptFilter(e.target.value)}
-              className="glass-card"
               style={{
                 padding: '6px 12px',
                 color: '#f8fafc',
+                backgroundColor: '#131b31',
+                colorScheme: 'dark',
                 fontSize: '0.82rem',
-                border: '1px solid rgba(255,255,255,0.1)',
+                border: '1px solid rgba(148,163,184,0.55)',
                 borderRadius: '8px',
                 cursor: 'pointer'
               }}
@@ -1007,14 +1011,16 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
           {/* Semester Filter */}
           {uniqueSems.length > 0 && (
             <select
+              aria-label="Semester"
               value={selectedSemFilter}
               onChange={(e) => setSelectedSemFilter(e.target.value)}
-              className="glass-card"
               style={{
                 padding: '6px 12px',
                 color: '#f8fafc',
+                backgroundColor: '#131b31',
+                colorScheme: 'dark',
                 fontSize: '0.82rem',
-                border: '1px solid rgba(255,255,255,0.1)',
+                border: '1px solid rgba(148,163,184,0.55)',
                 borderRadius: '8px',
                 cursor: 'pointer'
               }}
@@ -1158,9 +1164,8 @@ export const EarlyWarningView: React.FC<EarlyWarningViewProps> = ({ currentUser 
                           background: 'rgba(255,255,255,0.03)',
                           padding: '2px 6px',
                           borderRadius: '4px',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
+                          whiteSpace: 'normal',
+                          overflowWrap: 'anywhere'
                         }}>
                           • {factor}
                         </span>

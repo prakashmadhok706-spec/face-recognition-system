@@ -121,11 +121,11 @@ class Course(Base):
     category = Column(String(50), default="AI & Computer Vision")
     trainer_name = Column(String(100), default="Prof. Rajesh Sharma")
     duration = Column(String(50), default="6 Weeks")
-    modules_count = Column(Integer, default=5)
+    modules_count = Column(Integer, default=0)
     enrolled_count = Column(Integer, default=45)
     description = Column(Text)
     thumbnail = Column(String(255), default="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=500")
-    youtube_url = Column(String(255), default="https://www.youtube.com/watch?v=8hly31xKli0")
+    youtube_url = Column(String(255), default="")
     progress_percentage = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -133,6 +133,12 @@ class Course(Base):
     certificates = relationship("Certificate", back_populates="course")
 
 # ==================== LMS ENROLLMENT & MODULE PROGRESS ====================
+
+class CourseSyllabus(Base):
+    __tablename__ = "course_syllabi"
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True)
+    payload = Column(Text, nullable=False)
+
 
 class CourseEnrollment(Base):
     __tablename__ = "course_enrollments"
@@ -551,5 +557,6 @@ def init_db():
     finally:
         db.close()
 
-    # Seed courses and jobs if empty
-    seed_catalog_if_empty()
+    # A local factory reset should stay empty across restarts.
+    if os.getenv("DATABASE_URL") or not os.path.isfile(os.path.join(BASE_DIR, ".no_demo_catalog")):
+        seed_catalog_if_empty()

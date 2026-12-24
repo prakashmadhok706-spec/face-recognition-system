@@ -1,4 +1,4 @@
-import React, { useEffectEvent, useState, useEffect } from 'react';
+import React, { useEffectEvent, useState, useEffect, useRef } from 'react';
 import { 
   BookOpen, 
   Plus, 
@@ -14,7 +14,7 @@ import {
   ExternalLink,
   Play,
 } from 'lucide-react';
-import { fetchCourses, createCourse, enrollCourseApi, fetchMyEnrollmentsApi, } from '../api';
+import { fetchCourses, createCourse, enrollCourseApi, fetchMyEnrollmentsApi, apiFetch, API_BASE, updateModuleProgressApi } from '../api';
 import { CourseItem, UserProfile } from '../types';
 import confetti from 'canvas-confetti';
 
@@ -38,6 +38,10 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
   
   // Create Course Modal State
   const [showModal, setShowModal] = useState<boolean>(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState('');
+  const draftKey = 'coopsync_course_draft:' + currentUser.email;
+  const listRequest = useRef(0);
   const [newTitle, setNewTitle] = useState<string>('');
   const [newCategory, setNewCategory] = useState<string>('Computer Engineering (Core)');
   const [newTrainer] = useState<string>(currentUser.name);
@@ -45,11 +49,27 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
   const [newDesc, setNewDesc] = useState<string>('');
   const [newYtUrl, setNewYtUrl] = useState<string>('');
   const [newThumbnail, setNewThumbnail] = useState<string>('');
+  function openCourseForm() {
+    setPublishError('');
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
+      if (draft?.title && typeof draft.title === 'string') {
+        setNewTitle(draft.title);
+        setNewCategory(draft.category);
+        setNewDuration(draft.duration);
+        setNewDesc(draft.description);
+        setNewYtUrl(draft.youtube_url);
+        setNewThumbnail(draft.thumbnail);
+        setPublishError('Draft restored. Check All Courses before publishing again.');
+      }
+    } catch { /* Storage may be disabled. */ }
+    setShowModal(true);
+  }
   const [enrollToast, setEnrollToast] = useState<string | null>(null);
 
   // Extract YouTube Video ID & Thumbnail
   const extractYouTubeId = (url: string): string | null => {
-    if (!url) return null;
+    if (!url || /[?&]list=/.test(url)) return null;
     const match = url.match(/(?:v=|\/|embed\/|youtu\.be\/)([0-9A-Za-z_-]{11})/);
     return match ? match[1] : null;
   };
@@ -93,11 +113,14 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
   }, []);
 
   async function loadCourses() {
+    const request = ++listRequest.current;
     try {
       const res = await fetchCourses();
+      if (request !== listRequest.current) return;
       setCourses(res);
       setCourseError(null);
     } catch (e) {
+      if (request !== listRequest.current) return;
       setCourseError(e instanceof Error && !(e instanceof TypeError)
         ? e.message : 'Could not reach the course server. Check your connection.');
     } finally {
@@ -107,27 +130,42 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle) return;
+    if (publishing) return;
+    if (!newTitle.trim()) {
+      setPublishError('Enter a course title.');
+      return;
+    }
+    setPublishing(true);
+    setPublishError('');
+    const draft = {
+      title: newTitle.trim(), category: newCategory, duration: newDuration,
+      description: newDesc, youtube_url: newYtUrl, thumbnail: newThumbnail,
+    };
+    try { sessionStorage.setItem(draftKey, JSON.stringify(draft)); } catch { /* Optional recovery */ }
     try {
       const autoThumb = getYouTubeThumbnail(newYtUrl);
-      const thumbToUse = newThumbnail.trim() || autoThumb || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600";
-      await createCourse({
-        title: newTitle,
-        category: newCategory,
+      const thumbToUse = newThumbnail.trim() || autoThumb || '';
+      const saved = await createCourse({
+        ...draft,
         trainer_name: newTrainer || currentUser.name,
-        duration: newDuration,
-        description: newDesc,
-        youtube_url: newYtUrl,
         thumbnail: thumbToUse
       });
+      try { sessionStorage.removeItem(draftKey); } catch { /* Optional recovery */ }
+      listRequest.current++;
+      setCourses(previous => [saved, ...previous.filter(item => item.id !== saved.id)]);
+      setCourseError(null);
+      setSearchQuery('');
+      setSelectedCategory('all');
       setShowModal(false);
       setNewTitle('');
       setNewDesc('');
       setNewYtUrl('');
       setNewThumbnail('');
-      loadCourses();
     } catch (e) {
-      console.error(e);
+      setPublishError(e instanceof Error && !(e instanceof TypeError) ? e.message
+        : 'Connection interrupted. Check All Courses before trying again.');
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -149,132 +187,12 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
   };
 
 
-  // YouTube Mapping and Redirect Resolver
-  const getCourseYouTubeUrl = (course: CourseItem): string => {
-    if (course.youtube_url && course.youtube_url.startsWith('http')) {
-      return course.youtube_url;
-    }
-    const title = course.title.toLowerCase();
-    if (title.includes('data structures') || title.includes('dsa')) {
-      return 'https://www.youtube.com/watch?v=8hly31xKli0'; // freeCodeCamp DSA Full Course
-    } else if (title.includes('operating systems')) {
-      return 'https://www.youtube.com/watch?v=26QPDBe-NB8'; // Neso Academy OS Course
-    } else if (title.includes('database') || title.includes('dbms')) {
-      return 'https://www.youtube.com/watch?v=HXV3zeQKqGY'; // freeCodeCamp Database Design & SQL
-    } else if (title.includes('computer networks') || title.includes('network')) {
-      return 'https://www.youtube.com/watch?v=IPvYjXCsTg8'; // freeCodeCamp Computer Networking
-    } else if (title.includes('artificial intelligence') || title.includes('deep learning')) {
-      return 'https://www.youtube.com/watch?v=GIsg-ZUy0MY'; // freeCodeCamp PyTorch Deep Learning
-    } else if (title.includes('full-stack') || title.includes('software engineering')) {
-      return 'https://www.youtube.com/watch?v=nu_pCVPKzTk'; // freeCodeCamp Full Stack Web Dev
-    } else if (title.includes('cybersecurity') || title.includes('cryptography')) {
-      return 'https://www.youtube.com/watch?v=U_P23SqJaDc'; // freeCodeCamp Cybersecurity Full Course
-    } else if (title.includes('cloud') || title.includes('devops')) {
-      return 'https://www.youtube.com/watch?v=SqcXvc3ZmRU'; // freeCodeCamp AWS Cloud Practitioner
-    } else if (title.includes('object-oriented') || title.includes('design patterns')) {
-      return 'https://www.youtube.com/watch?v=v9ejT8FO-7I'; // freeCodeCamp OOP Principles
-    } else if (title.includes('vision') || title.includes('face biometrics')) {
-      return 'https://www.youtube.com/watch?v=oXlwWbU8l2o'; // freeCodeCamp OpenCV Computer Vision
-    } else if (title.includes('accounting') || title.includes('erp')) {
-      return 'https://www.youtube.com/watch?v=yYX4bvQSqbo'; // Accounting & ERP Foundations
-    } else if (title.includes('agri') || title.includes('iot')) {
-      return 'https://www.youtube.com/watch?v=QSIPNhOiMoE'; // IoT & Smart Systems
-    }
-    return `https://www.youtube.com/results?search_query=${encodeURIComponent(course.title + ' full course tutorial')}`;
-  };
+  const getCourseYouTubeUrl = (course: CourseItem) =>
+    /^https?:\/\//i.test(course.youtube_url || '') ? course.youtube_url : undefined;
 
-  // Study Button Handler: Redirects directly to the YouTube lecture video
   const handleStudyCourse = (course: CourseItem) => {
     const url = getCourseYouTubeUrl(course);
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  const getModuleYouTubeUrl = (course: CourseItem, moduleTitle: string): string => {
-    return `https://www.youtube.com/results?search_query=${encodeURIComponent(course.title + ' ' + moduleTitle)}`;
-  };
-
-  const getCourseSyllabus = (course: CourseItem) => {
-    const titleLower = course.title.toLowerCase();
-    if (titleLower.includes('data structures') || titleLower.includes('dsa')) {
-      return [
-        { mod: 'Module 1', title: 'Asymptotic Complexity Analysis & C++/Java STL Containers', hours: '6 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'Linear Structures: Linked Lists, Stacks, Queues & Monotonic Stacks', hours: '8 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Trees, Binary Search Trees, Heaps & Priority Queues', hours: '10 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Advanced Graph Algorithms: BFS, DFS, Dijkstra, Bellman-Ford & Kruskal', hours: '12 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'Dynamic Programming, Memoization & LeetCode Hard Patterns', hours: '14 hrs', status: 'Upcoming' }
-      ];
-    } else if (titleLower.includes('operating systems')) {
-      return [
-        { mod: 'Module 1', title: 'Operating System Architecture, Kernel Modes & POSIX System Calls', hours: '5 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'CPU Scheduling Algorithms, Context Switching & Process Lifecycle', hours: '8 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Concurrency, Semaphores, Mutex Locks & Deadlock Avoidance', hours: '9 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Virtual Memory, Multi-level Paging & Page Replacement Algorithms', hours: '10 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'File System Implementation, Disk Scheduling & Linux VFS', hours: '8 hrs', status: 'Upcoming' }
-      ];
-    } else if (titleLower.includes('database') || titleLower.includes('dbms')) {
-      return [
-        { mod: 'Module 1', title: 'Relational Model, ER Diagrams & Normalization (1NF to BCNF)', hours: '6 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'PostgreSQL Advanced Queries: Joins, Window Functions & CTEs', hours: '8 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'ACID Properties, Transaction Concurrency & Isolation Levels', hours: '7 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'B-Tree & Hash Indexing, EXPLAIN Query Plans & Sharding', hours: '9 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'NoSQL Distributed Systems: MongoDB, Redis Caching & CAP Theorem', hours: '8 hrs', status: 'Upcoming' }
-      ];
-    } else if (titleLower.includes('network')) {
-      return [
-        { mod: 'Module 1', title: 'OSI 7-Layer Architecture & TCP/IP Model Overview', hours: '6 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'IP Addressing, Subnetting (CIDR), NAT, ARP & Routing Protocols', hours: '8 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Transport Layer: TCP 3-Way Handshake, Flow Control & UDP', hours: '8 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Application Layer: HTTP/2, HTTP/3, TLS Encryption, DNS & Sockets', hours: '10 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'Distributed Systems: RPCs, Microservices Consensus & CDN Delivery', hours: '8 hrs', status: 'Upcoming' }
-      ];
-    } else if (titleLower.includes('artificial intelligence') || titleLower.includes('deep learning') || titleLower.includes('computer vision')) {
-      return [
-        { mod: 'Module 1', title: 'Computer Vision Core: OpenCV Image Filters, Haar Cascades & LBPH', hours: '8 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'Biometric Anti-Spoofing: Laplacian Texture Frequency & Liveness Analysis', hours: '8 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Neural Networks: Forward Propagation, Cross-Entropy Loss & Backprop', hours: '10 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Convolutional Neural Networks (CNNs) & FaceNet Feature Embeddings', hours: '12 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'Production Edge Inference & FastAPI Biometrics Microservices', hours: '10 hrs', status: 'Upcoming' }
-      ];
-    } else if (titleLower.includes('full-stack') || titleLower.includes('software engineering')) {
-      return [
-        { mod: 'Module 1', title: 'Frontend Architecture: React 19, TypeScript, Modular Hooks & Vite', hours: '8 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'Backend REST API Engineering with Python FastAPI & Pydantic Schemas', hours: '10 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Authentication Systems: JWT Bearer Tokens & Password Hashing', hours: '7 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Database Integration: SQLAlchemy ORM, Migrations & SQLite/Postgres', hours: '8 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'Containerization, Docker Compose & Production CI/CD Deployment', hours: '9 hrs', status: 'Upcoming' }
-      ];
-    } else if (titleLower.includes('cybersecurity') || titleLower.includes('cryptography')) {
-      return [
-        { mod: 'Module 1', title: 'Information Security Principles, Threat Modeling & OWASP Top 10', hours: '6 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'Symmetric & Asymmetric Cryptography: AES, RSA & Diffie-Hellman', hours: '8 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Cryptographic Hashing: SHA-256, Dynamic Salt Rotation & Passwords', hours: '7 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Network Penetration Testing, Wireshark Packet Analysis & Firewalls', hours: '9 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'Zero Trust Security Architectures & Enterprise Identity Management', hours: '8 hrs', status: 'Upcoming' }
-      ];
-    } else if (titleLower.includes('cloud') || titleLower.includes('devops')) {
-      return [
-        { mod: 'Module 1', title: 'Cloud Computing Foundations: AWS Core Services (EC2, S3, RDS, VPC)', hours: '6 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'Containerization with Docker & Multi-Stage Production Builds', hours: '7 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Kubernetes Cluster Architecture: Pods, Services, Deployments & Ingress', hours: '10 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Infrastructure as Code (IaC) using Terraform & CloudFormation', hours: '8 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'CI/CD Pipelines: GitHub Actions, Automated Testing & Monitoring', hours: '8 hrs', status: 'Upcoming' }
-      ];
-    } else if (titleLower.includes('object-oriented') || titleLower.includes('design patterns')) {
-      return [
-        { mod: 'Module 1', title: 'Object-Oriented Fundamentals, Abstraction & Polymorphism in Depth', hours: '5 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'SOLID Principles & Clean Code Architecture Practices', hours: '7 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Creational & Structural Patterns: Factory, Singleton, Adapter, Decorator', hours: '8 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Behavioral Patterns: Observer, Strategy, Command & State Machines', hours: '8 hrs', status: 'Upcoming' },
-        { mod: 'Module 5', title: 'System Design Interview Case Studies: URL Shortener & Cache Design', hours: '10 hrs', status: 'Upcoming' }
-      ];
-    } else {
-      return [
-        { mod: 'Module 1', title: 'Curriculum Foundations & Core Technical Concepts', hours: '4 hrs', status: 'Completed' },
-        { mod: 'Module 2', title: 'Applied Methodologies, System Tooling & Architecture', hours: '6 hrs', status: 'In Progress' },
-        { mod: 'Module 3', title: 'Hands-on Engineering Practicals & Laboratory Exercises', hours: '8 hrs', status: 'Upcoming' },
-        { mod: 'Module 4', title: 'Industry Best Practices, Evaluation & Capstone Project', hours: '8 hrs', status: 'Upcoming' }
-      ];
-    }
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const filteredCourses = courses.filter((c) => {
@@ -354,7 +272,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           {currentUser.role !== 'student' ? (
             <button
-              onClick={() => setShowModal(true)}
+            onClick={openCourseForm}
               className="gradient-btn"
               style={{ padding: '10px 18px', fontSize: '0.85rem' }}
             >
@@ -601,7 +519,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
                 {/* Progress */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '4px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Classroom Completion</span>
+                    <span style={{ color: 'var(--text-muted)' }}>Your progress</span>
                     <span style={{ color: '#10b981', fontWeight: 600 }}>{course.progress_percentage}%</span>
                   </div>
                   <div style={{ height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', overflow: 'hidden' }}>
@@ -620,7 +538,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
                     style={{ flex: 1, padding: '8px 12px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                     onClick={() => setActiveCourseModal(course)}
                   >
-                    <PlayCircle size={14} /> Syllabus ({course.modules_count || 16})
+                    <PlayCircle size={14} /> Syllabus ({course.modules_count})
                   </button>
 
                   {/* Enroll OR Study on YouTube Button */}
@@ -823,89 +741,9 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
               </p>
             </div>
 
-            {/* Syllabus Modules Breakdown */}
-            <h4 style={{ fontSize: '1rem', color: '#f8fafc', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Layers size={16} color="#818cf8" /> Curriculum Modules & Video Lectures
-            </h4>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
-              {getCourseSyllabus(activeCourseModal).map((moduleItem, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    borderRadius: '8px',
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '50%',
-                      background: 'rgba(99, 102, 241, 0.15)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#818cf8',
-                      fontSize: '0.75rem',
-                      fontWeight: 700
-                    }}>
-                      {idx + 1}
-                    </div>
-                    <div>
-                      <p style={{ fontSize: '0.84rem', color: '#f8fafc', fontWeight: 600, margin: 0 }}>
-                        {moduleItem.title}
-                      </p>
-                      <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                        {moduleItem.mod} • Estimated: {moduleItem.hours}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => window.open(getModuleYouTubeUrl(activeCourseModal, moduleItem.title), '_blank', 'noopener,noreferrer')}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        background: 'rgba(239, 68, 68, 0.12)',
-                        color: '#f87171',
-                        border: '1px solid rgba(239, 68, 68, 0.3)',
-                        borderRadius: '6px',
-                        padding: '5px 10px',
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
-                      title={`Search & watch ${moduleItem.title} on YouTube`}
-                    >
-                      <YoutubeIcon size={13} />
-                      Lecture
-                    </button>
-
-                    <span
-                      className={`badge ${
-                        moduleItem.status === 'Completed'
-                          ? 'badge-emerald'
-                          : moduleItem.status === 'In Progress'
-                          ? 'badge-indigo'
-                          : 'badge-gold'
-                      }`}
-                      style={{ fontSize: '0.7rem' }}
-                    >
-                      {moduleItem.status}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <Syllabus key={activeCourseModal.id} courseId={activeCourseModal.id}
+              enrolled={enrolledCourses.includes(activeCourseModal.id)}
+              onChange={loadCourses} />
 
             {/* Modal Footer */}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
@@ -1201,7 +1039,11 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
               <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  disabled={publishing}
+                  onClick={() => {
+                    try { sessionStorage.removeItem(draftKey); } catch { /* Optional recovery */ }
+                    setShowModal(false);
+                  }}
                   style={{
                     flex: 1,
                     padding: '10px',
@@ -1214,10 +1056,11 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="gradient-btn" style={{ flex: 1, padding: '10px' }}>
-                  Publish Course
+                <button type="submit" disabled={publishing} className="gradient-btn" style={{ flex: 1, padding: '10px' }}>
+                  {publishing ? 'Publishing...' : 'Publish Course'}
                 </button>
               </div>
+              {publishError && <div role="alert" style={{ color: '#fbbf24' }}>{publishError}</div>}
             </form>
           </div>
         </div>
@@ -1225,3 +1068,90 @@ export const CoursesView: React.FC<CoursesViewProps> = ({ currentUser }) => {
     </div>
   );
 };
+
+
+type Lecture = {
+  module_id: number;
+  title: string;
+  url?: string;
+  thumbnail?: string;
+  duration?: number;
+  is_completed: boolean;
+};
+
+function durationLabel(seconds: number) {
+  const total = Math.floor(seconds);
+  const minutes = Math.floor(total / 60);
+  return [Math.floor(minutes / 60), minutes % 60, total % 60]
+    .slice(minutes >= 60 ? 0 : 1)
+    .map((n, i) => i ? String(n).padStart(2, '0') : String(n)).join(':');
+}
+
+function Syllabus({ courseId, enrolled, onChange }: {
+  courseId: number; enrolled: boolean; onChange: () => Promise<void>;
+}) {
+  const [items, setItems] = useState<Lecture[] | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const response = await apiFetch(API_BASE + '/courses/' + courseId + '/syllabus');
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data)) {
+        throw new Error(typeof data?.detail === 'string' ? data.detail : 'Unable to load lectures.');
+      }
+      if (active) setItems(data);
+    }
+    load().catch(err => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [courseId, attempt, enrolled]);
+
+  async function toggle(item: Lecture) {
+    setSaving(true);
+    setError('');
+    try {
+      const result = await updateModuleProgressApi(courseId, item.module_id, { is_completed: !item.is_completed });
+      if (!result?.success) {
+        setError('Progress could not be saved. Please try again.');
+        return;
+      }
+      setItems(rows => rows?.map(row => row.module_id === item.module_id
+        ? { ...row, is_completed: result.module.is_completed } : row) ?? null);
+      await onChange();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <section>
+    <h3><Layers size={16} color="#818cf8" /> Video lectures {items && '(' + items.length + ')'}</h3>
+    {error && <p role="alert">{error} <button onClick={() => { setError(''); setAttempt(n => n + 1); }}>Retry</button></p>}
+    {!items && !error && <p>Loading lectures...</p>}
+    {items?.length === 0 && <p>No lectures have been added yet.</p>}
+    {enrolled && !!items?.length && <p>{items.filter(i => i.is_completed).length} of {items.length} completed</p>}
+    {items?.map(item => <article key={item.module_id} style={{
+      display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '14px 0',
+      borderBottom: '1px solid rgba(148,163,184,.23)'
+    }}>
+      <span style={{ color: '#a5b4fc' }}>{item.module_id}</span>
+      {item.thumbnail && <img loading="lazy" src={item.thumbnail} alt="" width="96" height="54"
+        style={{ objectFit: 'cover', borderRadius: 6 }} />}
+      <div style={{ flex: '1 1 210px', overflowWrap: 'anywhere' }}>
+        {item.url && /^https?:\/\//i.test(item.url)
+          ? <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ color: '#e0e7ff', fontWeight: 600 }}>
+              {item.title} <ExternalLink size={13} />
+            </a> : item.title}
+        <div style={{ color: '#94a3b8', fontSize: '0.85rem', marginTop: 5 }}>
+          {item.duration != null && durationLabel(item.duration)}
+          {item.is_completed && <strong style={{ color: '#34d399' }}> Completed</strong>}
+        </div>
+      </div>
+      {enrolled && <button type="button" disabled={saving} onClick={() => toggle(item)}
+        style={{ padding: '8px 12px', borderRadius: 8, background: '#252b50', border: '1px solid #464f93', color: '#e0e7ff', cursor: 'pointer' }}>
+        {item.is_completed ? 'Undo' : 'Mark complete'}
+      </button>}
+    </article>)}
+  </section>;
+}

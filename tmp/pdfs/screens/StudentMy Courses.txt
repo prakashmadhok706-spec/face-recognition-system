@@ -1,0 +1,99 @@
+CoopSync AI
+STUDENT PORTAL
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+My Analytics & Graphs
+My Performance AI
+My Courses
+Face AI Attendance
+QR Check-In
+Programmes
+My Certificates
+Job Board
+Student Directory
+AI Advisor
+LIVE SYNC
+Demo student
+STUDENT
+ID: 99001
+Exit Portal
+Computer Engineering Curriculum & YouTube Learning Portal
+YOUTUBE VIDEO INTEGRATED
+
+Accredited computer engineering modules integrated directly with high-definition YouTube video lectures. Enroll in any course and tap Study to immediately launch the dedicated lecture video or playlist!
+
+STUDENT CURRICULUM (READ-ONLY)
+All Courses
+4
+💻 Computer Engineering (Core)
+1
+🤖 AI & Machine Learning
+1
+🌐 Web, Full-Stack & Cloud
+0
+🔒 Systems & Cybersecurity
+0
+🏛️ Cooperative Governance
+1
+GOVERNANCE & LAW
+YouTube Link
+Cooperative Management & Governance
+
+Comprehensive study of cooperative society frameworks, MSCS Act 2002, democratic decision-making, and financial audit accountability.
+
+Instructor:
+Dr. Arvind V. Sharma
+32 Students Enrolled
+6 Weeks
+Classroom Completion
+0%
+Syllabus (5)
+Enroll
+AI & EDGE COMPUTING
+YouTube Link
+Computer Vision & Biometric Systems
+
+Practical computer vision pipeline covering OpenCV Haar Cascades, LBPH texture analysis, Laplacian anti-spoofing and edge deployment.
+
+Instructor:
+Prof. Rajesh Sharma
+48 Students Enrolled
+8 Weeks
+Classroom Completion
+0%
+Syllabus (5)
+Enroll
+LOGISTICS & AGTECH
+YouTube Link
+Agri-Cooperative Supply Chain & IoT
+
+IoT sensors, automated milk collection systems, cold storage tracking, and decentralized cooperative logistics.
+
+Instructor:
+Er. Priya Patel
+27 Students Enrolled
+6 Weeks
+Classroom Completion
+0%
+Syllabus (5)
+Enroll
+COMPUTER ENGINEERING (CORE)
+POPULAR CE COURSE
+YouTube Link
+Browser QA Computing
+
+Test syllabus
+
+Instructor:
+Demo admin
+0 Students Enrolled
+8 Weeks
+Classroom Completion
+0%
+Syllabus (5)
+Enroll
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 1 Enrolled
+Enterprise Ready

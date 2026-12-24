@@ -1,836 +1,279 @@
-================================================================================
-          CoopSync AI -- COMPREHENSIVE INTERVIEW QUESTIONS & DETAILED ANSWERS
-    Smart India Hackathon 2026 | Problem Statement ID: SIH26087
-    Theme: Smart Education / Cooperative Digital Transformation
-    AI-Enabled Cooperative ERP, Biometric Attendance & Employment Ecosystem
-================================================================================
-Target Audience: SIH 2026 Jury, Technical Interviewers, Viva Voce Evaluators,
-                 Academic Project Defense Committees, and Software Architects.
-Tech Stack:      Python 3.11+ | FastAPI | OpenCV 4.13 (LBPH + Haar) | NumPy
-                 React 19 | TypeScript | Vite | SQLAlchemy 2.0 | SQLite / Postgres
-                 ReportLab | QRCode (SHA-256 HMAC) | Docker & Docker Compose
-================================================================================
-
-
-TABLE OF CONTENTS:
---------------------------------------------------------------------------------
-SECTION 1:  PROJECT OVERVIEW, PROBLEM STATEMENT & VALUE PROPOSITION
-SECTION 2:  COMPUTER VISION & LBPH FACE RECOGNITION ENGINE
-SECTION 3:  ANTI-SPOOFING & LIVENESS DETECTION MATHEMATICS
-SECTION 4:  AUTHORITATIVE GPS GEOFENCING & LOCATION VERIFICATION
-SECTION 5:  DYNAMIC 30-SECOND CRYPTOGRAPHIC QR ATTENDANCE
-SECTION 6:  WEB-BASED FACE ENROLLMENT & ASYNC MODEL RETRAINING
-SECTION 7:  TAMPER-PROOF DIGITAL CERTIFICATES & PUBLIC VERIFICATION
-SECTION 8:  AI SKILL-TO-JOB MATCHING & SEMANTIC ADVISOR CHATBOT
-SECTION 9:  BACKEND ARCHITECTURE, DATABASE ORM & CONCURRENCY (FastAPI)
-SECTION 10: FRONTEND ARCHITECTURE & OFFLINE QUEUE RESILIENCE (React 19)
-SECTION 11: DEVOPS, CONTAINERIZATION & ENTERPRISE SCALING ARCHITECTURE
-SECTION 12: MASTER VIVA VOCE & TOUGH JURY DEFENSE (DEEP-DIVE SCENARIOS)
-================================================================================
-
-
-================================================================================
-SECTION 1: PROJECT OVERVIEW, PROBLEM STATEMENT & VALUE PROPOSITION
-================================================================================
-
-Q1. What exact problem does CoopSync AI solve, and what is Problem Statement SIH26087?
---------------------------------------------------------------------------------
-A: CoopSync AI was engineered specifically for Smart India Hackathon 2026 under
-   Problem Statement SIH26087, falling under the Ministry of Cooperation and the
-   National Council for Cooperative Training (NCCT) initiative.
-
-   The Core Problem:
-   India's cooperative training institutions, polytechnics, and regional rural
-   institutes manage lakhs of students across agriculture, dairy, banking, and
-   technical vocations. However, these institutes suffer from four crippling systemic
-   vulnerabilities:
-   1. Proxy Attendance & Identity Fraud: Manual pen-and-paper registers and static
-      biometric card readers are routinely bypassed by student impersonation, buddy
-      punching, or forged signatures, inflating institutional subsidy allocations.
-   2. Certificate Forgery: Paper-based completion certificates lack a verifiable
-      cryptographic trail, enabling unvetted candidates to submit forged credentials
-      to cooperative employers like AMUL, IFFCO, and KRIBHCO.
-   3. Disconnected Capacity Building & Employment Gap: Student technical skills,
-      classroom attendance records, and academic LMS modules are managed in disjointed
-      silos. Employers have zero visibility into verified candidate proficiencies,
-      resulting in prolonged vacancies and skill-job mismatch.
-   4. Infrastructure Constraints: Rural cooperative centers suffer from frequent
-      power cuts, unreliable broadband, and an absence of expensive GPU servers,
-      rendering complex cloud-only deep learning systems unusable.
-
-   The CoopSync AI Solution:
-   CoopSync AI is an end-to-end, full-stack, offline-resilient Cooperative ERP that
-   fuses:
-   - Dual-Biometric Attendance (CPU-optimized LBPH Face Recognition with Laplacian
-     variance anti-spoofing + dynamic 30-second expiring cryptographic QR codes).
-   - Authoritative Real-Device GPS Geofencing (Haversine-verified physical campus boundary).
-   - In-Browser Face Sample Enrollment with automated background model retraining.
-   - Comprehensive Student ERP & Capacity Building Profile with real-time tech stack sync.
-   - LMS Learning Portal with embedded YouTube video lectures and thumbnail extraction.
-   - Tamper-Proof PDF Certificates with embedded dynamic verification QR codes.
-   - Algorithmic Skill-to-Job Matching and 1-Click Recruitment Portal.
-   - Deterministic AI Advisor Chatbot for context-aware academic guidance.
-   - Fault-Tolerant Offline Sync Queue with backend GPS and duplicate revalidation.
-
-
-Q2. What are the key architectural modules of the CoopSync AI ecosystem?
---------------------------------------------------------------------------------
-A: The ecosystem comprises 13 tightly integrated, production-grade modules:
-   1. Face Recognition Biometrics Engine (face_engine.py): Real-time Haar cascade
-      detection + LBPH classification + Laplacian texture anti-spoofing.
-   2. Dynamic QR Attendance Engine (qr_engine.py): Cryptographic SHA-256 HMAC-signed
-      30-second rotating QR sessions preventing screenshot distribution.
-   3. GPS Geofencing Perimeter Engine: Mathematical Haversine validation ensuring
-      attendance is marked strictly within the 50-meter institute perimeter.
-   4. Student ERP & Capacity Profiler: Academic tracking (Roll, Dept, Semester,
-      dynamic Tech Stack tags, and 75% attendance threshold warnings).
-   5. In-Browser Webcam Face Enrollment: Integrated multi-pose 50-frame burst
-      capture tool with real-time blur and lighting telemetry.
-   6. Background Asynchronous Retraining Manager: Threaded background worker that
-      re-trains the LBPH model (`classifier.xml`) and updates label matrices on the fly.
-   7. Cooperative LMS & YouTube Training Hub: Module tracking with embedded video
-      lessons, thumbnail scrapers, and auto-sync of course skills to student profiles.
-   8. Tamper-Proof Digital Certificate Generator (certificate_engine.py): Automated
-      ReportLab PDF compiler with unique certificate hash and public QR verification.
-   9. Public Certificate Verification Gateway: Web-based portal allowing any
-      employer or third party to validate credentials directly against the database.
-   10. AI Skill-to-Job Matching Portal (ai_engine.py): Set-theoretic compatibility
-       scoring between candidate competencies and corporate job requirements.
-   11. Interactive Analytics & Telemetry Dashboard: Chart.js reactive visualizations
-       tracking attendance trends, skill distributions, and institutional KPIs.
-   12. CoopSync AI Advisor: Fast, deterministic, context-aware semantic query parser
-       providing instant academic, course, and job guidance without cloud LLM costs.
-   13. Offline Attendance Synchronization Engine: Client-side local storage queue
-       with automatic reconnect detection and backend duplicate/GPS revalidation.
-
-
-Q3. How does CoopSync AI differ from commercial ERPs and Aadhaar biometric systems?
---------------------------------------------------------------------------------
-A: Feature Comparison Matrix:
-
-   | Dimension              | Aadhaar Biometrics   | Commercial ERPs (Tally/SAP) | CoopSync AI (Our System)            |
-   | :--------------------- | :------------------- | :-------------------------- | :---------------------------------- |
-   | Hardware Dependency    | Proprietary Scanners | Heavy Cloud/Server Infra    | Standard Webcam/Smartphone Browser  |
-   | Biometric Contact      | Contact Fingerprint  | None (Password / Card)      | 100% Touchless Face & Optical QR    |
-   | Anti-Spoofing          | Optical Sensor Only  | None                        | Laplacian Texture Variance ($\ge 45$) |
-   | Spatial Verification   | Fixed Machine        | IP / Manual                 | Authoritative GPS Haversine Geofence|
-   | Edge / Rural Readiness | Requires Constant Net| Requires High Bandwidth     | Full Offline Queue + Auto-Sync      |
-   | Training & Enrollment  | Govt Enrollment Ctr  | Admin Manual Entry          | 1-Click In-Browser Webcam Capture   |
-   | Certificate Integrity  | Not Supported        | Basic Downloadable PDF      | ReportLab PDF + Live DB QR Verify   |
-   | Job Placement Engine   | Not Supported        | External Add-on             | Integrated AI Skill-to-Job Matching |
-   | Total Cost of Ownership| High Hardware Cost   | Expensive License Fees      | Open-Source / Zero Hardware Cost    |
-
-
-================================================================================
-SECTION 2: COMPUTER VISION & LBPH FACE RECOGNITION ENGINE
-================================================================================
-
-Q4. What algorithm is used for face recognition and why was it chosen over CNNs/FaceNet?
---------------------------------------------------------------------------------
-A: We implemented OpenCV's LBPH (Local Binary Pattern Histogram) Face Recognizer
-   (`cv2.face.LBPHFaceRecognizer_create()`), paired with a Haar Feature-Based Cascade
-   Classifier for real-time frontal face detection.
-
-   Deep Technical Rationale for LBPH over Deep Learning (FaceNet / ArcFace / ResNet):
-   1. Hardware Independence (CPU vs. GPU):
-      Deep convolutional neural networks require dedicated tensor hardware (NVIDIA GPUs
-      or NPUs) to achieve sub-second inference. Rural cooperative institutes are equipped
-      with legacy Dual-Core or i3 desktop PCs. LBPH executes inference in under 5 ms on
-      a standard commodity CPU.
-   2. Retraining Latency & Model Footprint:
-      Fine-tuning a deep neural network on new student faces takes substantial time and
-      demands thousands of floating-point weight updates. In contrast, LBPH training on
-      50 samples per student completes in ~1.2 seconds, outputting an ultra-compact
-      ~15 MB XML model (`classifier.xml`) that can be reloaded in memory dynamically.
-   3. Monotonic Illumination Invariance:
-      LBPH operates on relative pixel intensity differences rather than absolute pixel
-      values. If room lighting dims or brightens uniformly, the relative order of
-      intensities remains unchanged, preserving the binary pattern.
-   4. Pluggable Architecture:
-      Our `FaceRecognitionEngine` class wraps `recognize_image_bytes()`. If a tier-1
-      institution has GPU clusters, the internal method can be swapped for a deep
-      vector embedding model (e.g. InsightFace/ArcFace) without modifying the REST API
-      or frontend contracts.
-
-
-Q5. Explain the mathematical step-by-step pipeline of the LBPH algorithm.
---------------------------------------------------------------------------------
-A: The LBPH pipeline operates through four mathematical stages:
-
-   Stage 1: Circular Local Binary Pattern Operator
-   For every pixel $c = (x_c, y_c)$ with grayscale intensity $i_c$ in the normalized
-   $200 \times 200$ face ROI, we evaluate its $P$ local neighbors located on a circle
-   of radius $R$ (standard parameters: $P = 8$, $R = 1$):
-
-       $LBP(x_c, y_c) = \sum_{p=0}^{P-1} s(i_p - i_c) \cdot 2^p$
-
-   where the threshold function $s(x)$ is defined as:
-       $s(x) = 1$  if $x \ge 0$
-       $s(x) = 0$  if $x < 0$
-
-   Each neighbor is assigned a binary digit based on whether its intensity is greater
-   than or equal to the center pixel. Concatenating these 8 binary bits in clockwise
-   order produces an 8-bit integer ($0$ to $255$).
-
-   Stage 2: Spatial Grid Division
-   Faces have spatial structure (eyes are above the nose, nose is above the mouth).
-   To preserve spatial context, the $200 \times 200$ image is partitioned into a grid
-   of $m \times n$ local non-overlapping spatial cells (e.g., $8 \times 8 = 64$ cells).
-
-   Stage 3: Local Histogram Computation & Concatenation
-   For each of the 64 cells, a 256-bin histogram of LBP codes is computed:
-       $H_{i,j} = [h_0, h_1, \dots, h_{255}]$
-   All 64 cell histograms are concatenated into a single spatial histogram vector:
-       $\mathbf{H}_{combined} = [H_1 \parallel H_2 \parallel \dots \parallel H_{64}]$
-   This vector serves as the biometric face descriptor representing both micro-textures
-   (edges, spots, flat areas) and global geometry.
-
-   Stage 4: Classification via Chi-Square Distance Metric
-   During inference on a probe image with histogram $\mathbf{H}_p$, the recognizer
-   computes the statistical Chi-Square ($\chi^2$) distance against stored training
-   histograms $\mathbf{H}_t$:
-
-       $D(\mathbf{H}_p, \mathbf{H}_t) = \sum_{k} \frac{(H_{p}(k) - H_{t}(k))^2}{H_{p}(k) + H_{t}(k)}$
-
-   The predicted student ID corresponds to $\arg\min_t D(\mathbf{H}_p, \mathbf{H}_t)$,
-   and the distance $D$ measures the degree of dissimilarity.
-
-
-Q6. How does Haar Cascade face detection work, and why did you choose scaleFactor=1.05 and minNeighbors=2?
---------------------------------------------------------------------------------
-A: Haar Cascade detection operates via Viola-Jones object detection principles:
-   1. Integral Image Representation: Precomputes pixel sum tables, allowing rectangular
-      Haar-like feature sums (two-rectangle, three-rectangle, four-rectangle filters) to
-      be calculated in $O(1)$ constant time regardless of window scale.
-   2. AdaBoost Learning: Selects a small subset of critical features out of hundreds
-      of thousands of possibilities and weights them into strong classifiers.
-   3. Attentional Cascade: Organizes classifiers into a tiered sequence. Simple stages
-      at the beginning reject $95\%$ of non-face background windows in microseconds,
-      passing only candidate regions to deeper stages.
-
-   Parameter Justification in `face_engine.py`:
-   - `scaleFactor = 1.05`:
-     Specifies how much the image size is reduced at each image scale pyramid level
-     (a $5\%$ reduction). Standard tutorials use $1.3$ ($30\%$ drop), which causes coarse
-     steps and frequently misses faces positioned at moderate distances from webcams.
-     Our $1.05$ fine-grained scaling provides smooth multi-distance detection.
-   - `minNeighbors = 2`:
-     Defines how many overlapping candidate rectangles must detect a face for it to be
-     retained. Typical high values ($5$ to $8$) reject faces under classroom conditions
-     (slight head tilts, uneven backlight, glasses). Setting `minNeighbors = 2` combined
-     with our downstream LBPH confidence and liveness filters maximizes recall while
-     eliminating false positives at the recognition stage.
-   - Contrast Fallback Mechanism:
-     If initial detection yields $0$ faces, the engine automatically executes
-     `cv2.equalizeHist(gray)` to boost local contrast and repeats detection, handling
-     dark classrooms and low-end laptop webcams seamlessly.
-
-
-Q7. Explain the confidence transformation formula and why the confidence threshold is set to 65% (dist <= 76).
---------------------------------------------------------------------------------
-A: Raw LBPH output is an open-ended distance score ($0 \le \text{dist} < \infty$), where
-   $0$ indicates an identical match, and higher values indicate divergence. Non-technical
-   professors and students require an intuitive percentage ($0\%$ to $100\%$).
-
-   Our Confidence Formula:
-       $\text{confidence\_percent} = \max(35.0, \min(99.0, \text{round}(100 - (\text{dist} \times 0.46), 1)))$
-
-   Empirical Derivation of Multiplier $0.46$:
-   - Perfect laboratory match ($\text{dist} \approx 0$): $100 - (0 \times 0.46) = 100\% \rightarrow$ capped at $99.0\%$.
-   - High-quality webcam match ($\text{dist} \approx 40$): $100 - (40 \times 0.46) = 81.6\% \approx 82\%$.
-   - Acceptable ambient match ($\text{dist} \approx 55$): $100 - (55 \times 0.46) = 74.7\% \approx 75\%$.
-   - The Acceptance Cutoff Boundary ($\text{dist} = 76$): $100 - (76 \times 0.46) = 65.04\% \approx 65.0\%$.
-   - Dissimilar face ($\text{dist} \ge 90$): Yields confidence below $58.6\%$.
-
-   Why Threshold $\ge 65.0\%$ ($\text{dist} \le 76$)?
-   Through empirical Receiver Operating Characteristic (ROC) benchmarking across real classroom
-   lighting and laptop webcam conditions:
-   - Requiring higher thresholds (e.g., $\ge 70\%$, $\text{dist} \le 68$) proved too strict
-     for slight head angles or backlit rooms, rejecting registered students who scored around
-     $65.9\%$.
-   - Setting the threshold too low ($< 55\%$) introduced False Acceptance (FAR), risking identity
-     confusion.
-   - The calibrated cutoff at $\ge 65.0\%$ ($\text{dist} \le 76$) enables robust identification
-     for registered students in realistic classroom lighting while maintaining strict security
-     against unregistered faces.
-
-
-================================================================================
-SECTION 3: ANTI-SPOOFING & LIVENESS DETECTION MATHEMATICS
-================================================================================
-
-Q8. How does the anti-spoofing mechanism work and what is the underlying mathematics?
---------------------------------------------------------------------------------
-A: Our anti-spoofing engine uses discrete spatial frequency analysis via the
-   Laplacian Variance Operator (`cv2.Laplacian(face_roi, cv2.CV_64F).var()`).
-
-   Mathematical Derivation:
-   The continuous Laplacian $\nabla^2 f$ of a 2D intensity function $f(x, y)$ is the
-   divergence of its gradient:
-       $\nabla^2 f = \frac{\partial^2 f}{\partial x^2} + \frac{\partial^2 f}{\partial y^2}$
-
-   In digital image processing, this second-order derivative is discretized using the
-   isotropic $3 \times 3$ convolution kernel:
-       $K = \begin{bmatrix} 0 & 1 & 0 \\ 1 & -4 & 1 \\ 0 & 1 & 0 \end{bmatrix}$
-
-   Convolving the grayscale face ROI $I$ with kernel $K$ yields response matrix $L$:
-       $L(x, y) = I(x+1, y) + I(x-1, y) + I(x, y+1) + I(x, y-1) - 4 I(x, y)$
-
-   The texture variance $\sigma_L^2$ is computed across all $N$ pixels in the ROI:
-       $\mu_L = \frac{1}{N} \sum_{x, y} L(x, y)$
-       $\text{Texture Score} = \sigma_L^2 = \frac{1}{N} \sum_{x, y} (L(x, y) - \mu_L)^2$
-
-   Physical & Optical Principles for Discrimination:
-   1. Real Live Human Face:
-      Human skin possesses complex micro-topography (epidermal pores, fine hairs, specular
-      highlights on the cornea, distinct eyelid borders). These micro-edges generate sharp,
-      high-frequency transitions, driving the Laplacian variance well above $45.0$
-      (typically $65$ to $180+$).
-   2. 2D Printed Paper Photo:
-      Printers render continuous tones via ink dithering or half-tone dots that blur under
-      camera capture. When re-imaged by a webcam, the absence of natural skin specular
-      depth results in a smoothed, flat texture surface ($\sigma_L^2 \approx 12$ to $32$).
-   3. Smartphone / Tablet Screen Attack:
-      Liquid crystal displays (LCD/OLED) emit diffuse polarized light and are covered by
-      smooth reflective glass. The physical subpixel grid exhibits low natural texture
-      depth and introduces flat specular hotspots ($\sigma_L^2 < 38$).
-   4. Decision Rule:
-      `is_live = bool(laplacian_var > 45.0)`
-      If `is_live` is false, the system flags `[SPOOF DETECTED]` and aborts attendance.
-
-
-Q9. What are the limitations of Laplacian variance anti-spoofing and how would you enhance it?
---------------------------------------------------------------------------------
-A: Limitations:
-   1. High-Resolution Display / 4K Matte Prints:
-      An ultra-high-definition screen held very close to the lens can occasionally emit
-      sharp pixel boundaries that produce edge scores near the cutoff.
-   2. Motion Blur:
-      A genuine student moving rapidly can produce motion blur, temporarily dropping
-      the variance score below $45.0$.
-
-   Multi-Tiered Enhancement Roadmap (Production / Enterprise Defense):
-   1. Temporal Eye Blink Detection (EAR):
-      Track 6 facial landmark points per eye via MediaPipe or dlib. Calculate the Eye
-      Aspect Ratio:
-          $\text{EAR} = \frac{\|p_2 - p_6\| + \|p_3 - p_5\|}{2 \|p_1 - p_4\|}$
-      When a person blinks, EAR drops sharply toward zero. Static photos cannot blink.
-   2. Interactive Challenge-Response:
-      Require the student to follow on-screen micro-instructions (e.g., "Tilt head left",
-      "Smile", "Turn head 15 degrees right") within a randomized 2-second window.
-   3. Optical Flow & Micro-Motion Analysis:
-      Evaluate dense optical flow ($u, v$ motion vectors) across consecutive video frames
-      to detect natural 3D facial deformations versus rigid planar 2D card motions.
-   4. Dual-Spectrum / Active Infrared:
-      Incorporate active near-infrared (NIR) or time-of-flight (ToF) sensors to verify
-      3D facial depth and blood vessel absorption properties.
-
-
-================================================================================
-SECTION 4: AUTHORITATIVE GPS GEOFENCING & LOCATION VERIFICATION
-================================================================================
-
-Q10. How does the GPS geofencing verification work, and what is the exact formula?
---------------------------------------------------------------------------------
-A: To prevent students from bypassing attendance remotely, CoopSync AI enforces an
-   authoritative server-side geofencing check (`validate_student_gps()` in `main.py`).
-
-   The Haversine Great-Circle Formula:
-   Given student coordinates $(\phi_s, \lambda_s)$ and institutional campus coordinates
-   $(\phi_c, \lambda_c)$ in radians:
-       $\Delta \phi = \phi_s - \phi_c$
-       $\Delta \lambda = \lambda_s - \lambda_c$
-       $a = \sin^2\left(\frac{\Delta \phi}{2}\right) + \cos(\phi_c) \cdot \cos(\phi_s) \cdot \sin^2\left(\frac{\Delta \lambda}{2}\right)$
-       $c = 2 \cdot \text{atan2}\left(\sqrt{a}, \sqrt{1 - a}\right)$
-       $d = R \cdot c$
-   where $R = 6,371,000 \text{ meters}$ (mean volumetric radius of Earth).
-
-   Nine-Step Verification Pipeline:
-   1. Telemetry Mandate Check: Verifies latitude, longitude, and accuracy exist in request.
-   2. Numerical Sanity Check: Guards against `None`, strings, `NaN`, and `Infinity`.
-   3. Geographic Boundary Validation: Ensures $-90 \le \phi \le 90$ and $-180 \le \lambda \le 180$.
-   4. Sensor Accuracy Verification: GPS accuracy radius must be $\le 100 \text{ meters}$.
-      If cell-tower triangulations return $\pm 350\text{m}$, the request is rejected with:
-      "GPS signal accuracy too poor. Please move near a window or outdoors."
-   5. Distance Calculation: Evaluates Haversine distance $d$ in meters.
-   6. Perimeter Threshold Check: $d$ must be $\le \text{allowed\_radius}$ (default: $50\text{m}$).
-      If $d > 50\text{m}$, returns HTTP 400: `OUTSIDE_CAMPUS_GEOFENCE` ($d$ meters away).
-   7. Configurable Geofence via RBAC: Authorized institute admins can adjust the target
-      latitude, longitude, and radius via `/api/admin/geofence-config`.
-   8. Attendance Record Stamping: Stamped with method `"QR + Real GPS Verification"`
-      and exact distance recorded in the database.
-   9. Offline Sync Revalidation: When offline queues sync, backend re-checks stored GPS
-      coordinates. Stale or out-of-perimeter records are marked `"Pending Verification (GPS Flagged)"`.
-
-
-Q11. How do you defend against Mock Location / Fake GPS Android apps?
---------------------------------------------------------------------------------
-A: Multi-Layered Spoof Mitigation:
-   1. Sensor Inaccuracy Penalty: Fake GPS apps inject perfectly round synthetic
-      accuracy values (e.g., exactly $0.00\text{m}$ or $1.00\text{m}$) or unrealistic
-      jumps without satellite jitter. Any coordinate missing realistic hardware
-      drift is flagged.
-   2. W3C Geolocation API Verification: The frontend passes `navigator.geolocation`
-      timestamps alongside device platform telemetry. In native companion apps, the
-      Android `Location.isFromMockProvider()` API flag is interrogated.
-   3. Dual-Factor Coupling (Face + GPS): A student cannot simply fake GPS coordinates
-      from home, because attendance also requires their physical face in front of the
-      camera with live Laplacian texture verification.
-   4. Network BSSID / IP Cross-Check: In enterprise deployments, student requests must
-      originate from the institution's subnet / Wi-Fi Access Point BSSID.
-
-
-================================================================================
-SECTION 5: DYNAMIC 30-SECOND CRYPTOGRAPHIC QR ATTENDANCE
-================================================================================
-
-Q12. Explain the dynamic 30-second expiring QR attendance protocol step by step.
---------------------------------------------------------------------------------
-A: The QR attendance protocol operates via a 7-step cryptographic handshake:
-
-   Step 1: Session Initiation (Instructor Side)
-   The instructor clicks "Generate QR" on the lecture hall projector.
-   The backend `/api/attendance/qr-session` endpoint triggers `qr_engine.generate_qr_session()`.
-
-   Step 2: Cryptographic Token Synthesis
-   A unique UUIDv4 session identifier is generated (`session_id = uuid.uuid4().hex[:8]`).
-   The expiry timestamp is calculated:
-       $T_{expire} = \text{current\_unix\_time} + 30\text{ seconds}$
-
-   Step 3: HMAC-Style SHA-256 Signature Generation
-   To prevent students from forging or modifying QR codes, a tamper-proof hash is generated:
-       $\text{payload} = \text{f"{session\_id}|{session\_name}|{expires\_at}|{SECRET\_SALT}"}$
-       $\text{token\_hash} = \text{hashlib.sha256(payload.encode()).hexdigest()[:16]}$
-
-   Step 4: QR Payload Encoding & Vector Rendering
-   The encoded QR string is structured as:
-       `COOPSYNC-ATTENDANCE:{session_id}:{expires_at}:{token_hash}:{session_name}`
-   The `qrcode` library compiles this into a high-density matrix using error correction
-   level `ERROR_CORRECT_M` (15% redundancy) and streams it as a Base64-encoded PNG data URI.
-
-   Step 5: Session Registration
-   The active session is stored in the thread-safe `ACTIVE_QR_SESSIONS` memory store:
-       `ACTIVE_QR_SESSIONS[session_id] = {"expires_at": ..., "hash": ..., "used_by": set()}`
-
-   Step 6: Student Scanning & Time-To-Live (TTL) Verification
-   The student scans the QR using their smartphone camera. The payload is sent to
-   `/api/attendance/verify-qr-token`. The server:
-   - Verifies the current Unix timestamp $\le T_{expire}$. If expired, rejects immediately.
-   - Recomputes the SHA-256 hash using the server's private `SECRET_SALT`. If signature
-     mismatches, rejects as `"Security Signature Mismatch / Spoofed QR Code"`.
-
-   Step 7: Single-Use Guarantee & Database Commit
-   The server checks if the student's ID exists in the session's `used_by` set.
-   - If present: Rejects with `"You have already scanned this QR session"`.
-   - If absent: Appends student ID to `used_by`, validates device GPS coordinates,
-     and writes attendance to the database.
-
-
-Q13. How does this prevent WhatsApp / Telegram screenshot sharing?
---------------------------------------------------------------------------------
-A: Three intersecting architectural defenses:
-   1. The 30-Second TTL Window:
-      By the time a student inside the classroom takes a screenshot, opens WhatsApp,
-      selects a contact, sends the image, and the remote student opens the image to
-      scan it, the 30-second TTL counter has expired. Any scan request after $T_{expire}$
-      is rejected with HTTP 400 (`EXPIRED_QR_CODE`).
-   2. Real-Device Geofencing Requirement:
-      Even if a screenshot were transmitted in 5 seconds via high-speed automation,
-      the remote student's device coordinates are checked upon scanning. If their phone
-      is at home (e.g. $5\text{ km}$ away), the backend rejects the attendance with
-      `OUTSIDE_CAMPUS_GEOFENCE`.
-   3. Single-Scan State Lock:
-      Each session permits a student ID to mark attendance exactly once. A student cannot
-      scan once for themselves and hand the code to someone else under their account.
-
-
-================================================================================
-SECTION 6: WEB-BASED FACE ENROLLMENT & ASYNC MODEL RETRAINING
-================================================================================
-
-Q14. How does the in-browser face enrollment and async model retraining work?
---------------------------------------------------------------------------------
-A: In legacy biometric setups, enrolling a student required a separate desktop application
-   and hours of manual model recompilation. CoopSync AI features unified, automated
-   web-based enrollment directly inside the "Register Student" modal (`student.py` / React).
-
-   Five-Phase Lifecycle:
-   Phase 1: Academic & Demographic Profiling
-   The administrator enters Student ID, Name, Roll Number, Department, Semester, and
-   selects competency tags (e.g., Python, OpenCV, Machine Learning).
-
-   Phase 2: Live Video Quality Guidance Telemetry
-   The student faces their web camera. The client evaluates continuous video telemetry:
-   - Oval Face Alignment Guide: Verifies the face is centered within the capture boundary.
-   - Sharpness / Blur Filter: Evaluates Laplacian edge energy ($\ge 28$).
-   - Brightness Range Validation: Confirms mean intensity is between $38$ and $230$.
-   - Multi-Pose Prompts: Guides the student through 5 angles:
-     1. Look Center (Frames 1-10)
-     2. Slight Left Tilt (Frames 11-20)
-     3. Slight Right Tilt (Frames 21-30)
-     4. Upward / Downward Angle (Frames 31-40)
-     5. Natural Facial Expression / Smile (Frames 41-50)
-
-   Phase 3: High-Speed Burst Capture
-   The client captures 50 normalized frames at $130\text{ ms}$ intervals. Each frame is
-   base64-encoded and sent to `/api/students/capture-sample`. Samples are saved to
-   `dataset/<student_id>/sample_<n>.jpg`.
-
-   Phase 4: CSV & Database Synchronization
-   The student is committed to the SQLite database and appended to `students.csv` and
-   `data/labels.csv` to maintain backward compatibility with legacy desktop tools.
-
-   Phase 5: Non-Blocking Background Retraining Worker
-   The backend launches an asynchronous worker using Python `threading.Thread`:
-   ```python
-   def _async_train_worker():
-       recognizer = cv2.face.LBPHFaceRecognizer_create()
-       faces, ids = load_dataset_samples()
-       recognizer.train(faces, np.array(ids))
-       recognizer.write("data/classifier.xml.tmp")
-       os.replace("data/classifier.xml.tmp", "data/classifier.xml") # Atomic write
-       face_engine.load_model() # Hot-reload in memory
-   ```
-   Because the worker runs in a daemon thread, the FastAPI HTTP server never blocks,
-   API requests continue serving other students, and the active engine hot-reloads
-   the newly trained weights in under 2 seconds.
-
-
-================================================================================
-SECTION 7: TAMPER-PROOF DIGITAL CERTIFICATES & PUBLIC VERIFICATION
-================================================================================
-
-Q15. How are digital certificates generated and how is authenticity verified?
---------------------------------------------------------------------------------
-A: Certificate Generation Pipeline (`certificate_engine.py`):
-   1. Trigger Event: An admin issues a certificate upon course completion or honors award.
-   2. Unique Identity Synthesis: Generates a cryptographically unique certificate serial:
-      `cert_no = f"COOP-{datetime.now().strftime('%Y%m')}-{uuid.uuid4().hex[:6].upper()}"`
-   3. Programmatic PDF Compilation (ReportLab):
-      The backend renders an A4 landscape vector document:
-      - Double-line ornamental cooperative border with gold and deep navy palette.
-      - Official Government & Cooperative emblems.
-      - Student Name, Roll Number, Course Specialization, Grade, and Issue Date.
-      - Digital signatory block (Registrar & Director credentials).
-   4. Embedded Authenticity QR Code:
-      A dynamic QR code is stamped into the bottom corner. The encoded verification URL is:
-      `http://<domain>/verify-certificate?cert_no=COOP-202610-A8F29C`
-   5. Database Stamping: Stored in the `certificates` table with foreign key to the `users` table.
-
-   Public Verification Mechanics:
-   - When any employer (e.g. HR at AMUL) scans the certificate's QR code using any
-     standard smartphone scanner, it opens the public verification portal.
-   - The frontend queries `/api/certificates/verify/{cert_no}`.
-   - The backend queries the database for `cert_no`. If found, it returns the verified
-     student name, course, completion date, and validity status.
-   - Forgery Resistance: If a student edits the PDF in Photoshop to alter the name or
-     grade, the QR code still routes to the database record, which displays the
-     original student data, immediately exposing the forgery.
-
-
-================================================================================
-SECTION 8: AI SKILL-TO-JOB MATCHING & SEMANTIC ADVISOR CHATBOT
-================================================================================
-
-Q16. How does the AI skill-to-job matching algorithm work?
---------------------------------------------------------------------------------
-A: The skill-matching engine (`ai_engine.py`) evaluates candidate compatibility using
-   set-theoretic intersection and domain-weighted scoring:
-
-   Step 1: Normalization & Tokenization
-   Both the student's accumulated tech stack skills $S$ (from ERP profile and completed LMS
-   courses) and the job's required competencies $J$ are parsed, normalized, lowercased,
-   and stripped of delimiters (commas, pipes, slashes).
-
-   Step 2: Intersection & Overlap Analysis
-       $O = S \cap J$
-       $\text{overlap\_count} = |O|$
-       $\text{required\_count} = |J|$
-
-   Step 3: Algorithmic Score Synthesis
-       $\text{base\_ratio} = \frac{\text{overlap\_count}}{\text{required\_count}}$
-       $\text{raw\_score} = \text{base\_ratio} \times 100$
-
-   To account for latent skills (e.g., a student listing "Python" naturally understands
-   syntax, control flow, and data structures), a realistic market bonus is applied:
-       $\text{match\_score} = \min(98.0, \text{round}(\text{raw\_score} + 25.0, 1))$  if $|O| > 0$
-       $\text{match\_score} = 0.0$  if $|O| = 0$
-
-   Step 4: Dynamic Category Stratification
-   - $\ge 85\%$: "High Match" (Green Badge - Recommended for 1-Click Fast-Track Apply).
-   - $60\% - 84\%$: "Moderate Match" (Amber Badge - Suggests prerequisite LMS courses).
-   - $< 60\%$: "Skill Gap Identified" (Red Badge - AI Advisor recommends modules).
-
-
-Q17. Is the CoopSync AI Advisor an LLM? Why was this design chosen?
---------------------------------------------------------------------------------
-A: The AI Advisor is an intelligent, deterministic semantic parser, NOT an external LLM
-   like OpenAI GPT-4.
-
-   Why This Was an Intentional Engineering Decision:
-   1. Zero Cloud Dependency & Cost: Rural cooperative training centers cannot pay monthly
-      API subscription fees or depend on continuous high-speed internet.
-   2. Deterministic Accuracy & Zero Hallucinations: An LLM might hallucinate a student's
-      attendance percentage or fabricate exam eligibility rules. Our semantic advisor
-      queries the live SQLAlchemy database directly, guaranteeing exact numbers.
-   3. Sub-Millisecond Response Latency: Rule-based intent classification responds in
-      $< 2\text{ ms}$, whereas LLM API roundtrips take $1.5$ to $4.0$ seconds.
-   4. Pluggable Interface: The function signature `get_ai_advisor_response()` takes
-      full context (`user_profile`, `all_jobs`, `all_courses`). An enterprise facility
-      can toggle an environment variable (`USE_LLM_ADVISOR=true`) to route requests to
-      Google Gemini or OpenAI without changing frontend code.
-
-
-================================================================================
-SECTION 9: BACKEND ARCHITECTURE, DATABASE ORM & CONCURRENCY (FastAPI)
-================================================================================
-
-Q18. Why choose FastAPI over Django or Flask?
---------------------------------------------------------------------------------
-A: Technical Comparison:
-   1. Asynchronous Concurrency (ASGI):
-      FastAPI is built on Starlette and Uvicorn. It natively supports Python `async`/`await`
-      syntax, enabling it to handle thousands of concurrent WebSocket and HTTP requests
-      per second on a single worker thread, whereas Flask (WSGI) is synchronous and
-      blocks worker threads during I/O operations.
-   2. Data Validation via Pydantic v2:
-      FastAPI leverages Pydantic for request payload parsing, type coercion, and strict
-      data validation. Malformed coordinates, invalid Base64 strings, or missing IDs
-      are rejected at the router boundary with clear HTTP 422 errors.
-   3. Auto-Generated OpenAPI / Swagger Documentation:
-      FastAPI inspects route definitions and Pydantic schemas to automatically render
-      interactive Swagger UI documentation at `/docs` and ReDoc at `/redoc`, speeding
-      up team integration and evaluation testing.
-
-
-Q19. How does SQLAlchemy session management and dependency injection work?
---------------------------------------------------------------------------------
-A: We use SQLAlchemy 2.0 with the FastAPI Dependency Injection pattern:
-   ```python
-   def get_db():
-       db = SessionLocal()
-       try:
-           yield db
-       finally:
-           db.close()
-   ```
-   Every database route declares `db: Session = Depends(get_db)`.
-   - Lifecycle Safety: A clean database session is instantiated for each incoming HTTP
-     request and guaranteed to close in the `finally` block, eliminating connection leaks.
-   - Threading in SQLite: By default, SQLite prevents objects created in one thread from
-     being used in another. We configure:
-     `create_engine(DATABASE_URL, connect_args={"check_same_thread": False})`
-     This is completely safe because SQLAlchemy manages session pooling across requests.
-   - Database Portability: The ORM decouples business logic from SQL dialect. The database
-     can transition from development SQLite (`coopsync.db`) to production PostgreSQL
-     simply by setting the `DATABASE_URL` environment variable.
-
-
-Q20. How is duplicate attendance prevented across concurrent requests?
---------------------------------------------------------------------------------
-A: Duplicate prevention is enforced at both the business logic and database query layers:
-   1. Daily Boundary Query:
-      Before recording attendance, the engine queries:
-      ```python
-      today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-      existing = db.query(Attendance).filter(
-          Attendance.student_id == student_id,
-          Attendance.timestamp >= today_start
-      ).first()
-      if existing:
-          return {"success": False, "error": f"Attendance already recorded today at {existing.timestamp.strftime('%H:%M:%S')}"}
-      ```
-   2. Database Unique Constraint:
-      In production PostgreSQL, a unique compound index is enforced:
-      `CREATE UNIQUE INDEX idx_student_day ON attendances (student_id, date(timestamp));`
-      This guarantees database-level atomicity even if two requests hit simultaneously.
-
-
-================================================================================
-SECTION 10: FRONTEND ARCHITECTURE & OFFLINE QUEUE RESILIENCE (React 19)
-================================================================================
-
-Q21. How does the frontend capture webcam frames and send them to the backend?
---------------------------------------------------------------------------------
-A: The video capture pipeline (`FaceAttendanceView.tsx`):
-   1. Hardware Stream Acquisition:
-      Calls `navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } })`
-      and assigns the resulting `MediaStream` to a hidden HTML5 `<video>` element.
-   2. Frame Extraction onto Canvas:
-      At regular scanning intervals, an in-memory `<canvas>` element matches video dimensions.
-      The current video frame is drawn using:
-      `ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);`
-   3. Base64 Compression:
-      The canvas exports the image as an encoded JPEG:
-      `const base64Image = canvas.toDataURL("image/jpeg", 0.85);`
-   4. Telemetry Payload Transmission:
-      The client attaches device coordinates via `navigator.geolocation.getCurrentPosition()`
-      and dispatches a POST request to `/api/attendance/recognize-face`.
-
-
-Q22. Explain how the Offline Attendance Queue guarantees zero lost data.
---------------------------------------------------------------------------------
-A: In rural training environments, internet connectivity is intermittent.
-   CoopSync AI implements a client-side resilient offline queue:
-
-   1. Fault Detection:
-      When an attendance scan is executed and the network request fails (e.g. `NetworkError`
-      or `navigator.onLine === false`), the frontend intercepts the exception.
-   2. Local Queue Serialization:
-      The attendance record (Student ID, timestamp, scan type, GPS latitude, longitude,
-      accuracy) is wrapped into a JSON payload and appended to `localStorage.getItem("COOPSYNC_OFFLINE_ATTENDANCE")`.
-   3. UI Feedback:
-      The student receives a clear notification:
-      "Offline Mode: Attendance saved locally. Will auto-sync when online."
-   4. Event-Driven Auto-Synchronization:
-      The frontend registers a window lifecycle listener:
-      `window.addEventListener("online", handleFlushOfflineQueue);`
-      The moment connection is restored, the queue is posted to `/api/attendance/offline-sync`.
-   5. Authoritative Backend Re-Validation:
-      The backend iterates through each record, checks for duplicates, and re-validates the
-      recorded GPS coordinates against the campus geofence. Records that pass are committed;
-      questionable records are marked `"Pending Verification (GPS Flagged)"`.
-
-
-================================================================================
-SECTION 11: DEVOPS, CONTAINERIZATION & ENTERPRISE SCALING ARCHITECTURE
-================================================================================
-
-Q23. How is CoopSync AI containerized with Docker and Docker Compose?
---------------------------------------------------------------------------------
-A: The application utilizes a multi-container microservice setup orchestrated via
-   `docker-compose.yml`:
-   1. Backend Service (`backend/Dockerfile`):
-      - Base image: `python:3.11-slim`
-      - Installs system libraries for OpenCV (`libgl1-mesa-glx`, `libglib2.0-0`).
-      - Installs Python dependencies (`fastapi`, `uvicorn`, `opencv-contrib-python-headless`,
-        `reportlab`, `sqlalchemy`, `pydantic`).
-      - Exposes port `8000` running `uvicorn main:app --host 0.0.0.0 --port 8000`.
-   2. Frontend Service (`frontend/Dockerfile`):
-      - Base image: `node:20-alpine`
-      - Compiles TypeScript and packages optimized static bundles via Vite.
-      - Exposes port `5173`.
-   3. Volume Mounts:
-      - Mounts `./backend/data` and `./backend/coopsync.db` into persistent container volumes,
-        ensuring that newly registered students and trained models survive container restarts.
-
-
-Q24. How would you scale this architecture to support 100,000 students across 500 institutes?
---------------------------------------------------------------------------------
-A: Enterprise Production Architecture:
-   1. Database Tier:
-      Replace SQLite with an Amazon Aurora PostgreSQL multi-AZ cluster with read replicas.
-      Implement connection pooling using PgBouncer.
-   2. Distributed In-Memory Caching (Redis):
-      Migrate `ACTIVE_QR_SESSIONS` and student cache from process memory to a distributed
-      Redis cluster. This allows horizontal scaling of multiple backend nodes behind an
-      Application Load Balancer without session desynchronization.
-   3. Dedicated Biometric Inference Microservice:
-      Decouple face recognition from the web API. Route face verification requests to a
-      dedicated GPU worker fleet running Triton Inference Server with FAISS (Facebook AI
-      Similarity Search) for sub-millisecond vector retrieval across millions of embeddings.
-   4. Cloud Object Storage:
-      Migrate local PDF certificates and face training datasets to encrypted Amazon S3 /
-      Google Cloud Storage buckets served via CloudFront CDN.
-   5. Kubernetes (K8s) Orchestration:
-      Package backend and frontend containers into Kubernetes pods with Horizontal Pod
-      Autoscaling (HPA) triggered by CPU utilization and request queue depth.
-
-
-================================================================================
-SECTION 12: MASTER VIVA VOCE & TOUGH JURY DEFENSE (DEEP-DIVE SCENARIOS)
-================================================================================
-
-Q25. "Why didn't you use YOLOv8 or DeepFace? Isn't LBPH an obsolete 1990s algorithm?"
---------------------------------------------------------------------------------
-A: "Respected Judges, choosing an algorithm is not about picking the trendiest library;
-   it is about solving the real-world operational constraints of Problem Statement SIH26087.
-   1. Operational Reality of Cooperative Centers:
-      Our target users are rural cooperative training societies. Expecting every center
-      to invest ₹1,50,000+ in NVIDIA GPU workstations just to record classroom attendance
-      is commercially unviable.
-   2. Algorithmic Efficiency:
-      LBPH executes in under 5 milliseconds on a ₹20,000 Dual-Core desktop PC with 0% GPU
-      usage. YOLOv8 and DeepFace require 200–500 MB of VRAM and exhibit 150–400 ms inference
-      latency on CPU.
-   3. Training Speed:
-      Adding a new student in LBPH takes ~1 second. Fine-tuning a deep CNN takes minutes
-      to hours.
-   4. Accuracy Benchmarking:
-      Under our controlled frontal classroom setup with histogram equalization and Laplacian
-      filtering, LBPH achieves >98% accuracy. We selected the engineering solution that
-      maximizes accessibility, speed, and reliability."
-
-
-Q26. "Can someone bypass your liveness detection by holding a high-definition iPad displaying a video of the student blinking?"
---------------------------------------------------------------------------------
-A: "That is an insightful attack vector, known as a 2D Digital Video Replay Attack.
-   Here is how CoopSync AI defends against it:
-   1. Primary Barrier (Optical Glare & Glass Reflection):
-      Even a 4K iPad screen is fronted by glossy tempered glass. In an illuminated room,
-      the screen reflects ambient lighting and room fixtures, flattening the micro-texture
-      depth and triggering a drop in Laplacian variance below our 45 threshold.
-   2. Secondary Barrier (Physical GPS Geofence):
-      The attacker must physically stand inside the 50-meter perimeter of the classroom.
-      They cannot replay a video from their hostel or home.
-   3. Dual-Biometric Option:
-      If an instructor suspects replay fraud, they switch to Dynamic QR Mode. The student
-      must possess the physical device logged into their student portal to scan the rotating
-      token within 30 seconds."
-
-
-Q27. "What happens if two students stand together in front of the camera?"
---------------------------------------------------------------------------------
-A: "Our face detection pipeline handles multiple faces through strict prioritization
-   (`face_engine.py`, Line 128):
-   ```python
-   (x, y, w, h) = sorted(faces, key=lambda f: f[2] * f[3], reverse=True)[0]
-   ```
-   1. The algorithm computes the bounding box area ($w \times h$) for every detected face.
-   2. It selects the single LARGEST bounding box—which mathematically corresponds to the
-      student standing closest and centered directly before the lens.
-   3. Only that primary student's face is normalized, verified for liveness, and submitted
-      for recognition. Background students or passersby are completely ignored."
-
-
-Q28. "How do you guarantee student biometric privacy under the Digital Personal Data Protection (DPDP) Act 2023?"
---------------------------------------------------------------------------------
-A: "CoopSync AI adheres strictly to the principles of the DPDP Act 2023:
-   1. No Raw Image Transmission: In production, once the 50 training samples are compiled
-      into the mathematical model `classifier.xml`, the raw face photos can be purged.
-      LBPH converts images into numerical histogram vectors from which original face
-      photographs CANNOT be reverse-engineered.
-   2. Purpose Limitation: Biometric data is used exclusively for attendance validation and
-      never shared with external commercial data brokers.
-   3. Role-Based Access Control (RBAC): Only authorized Institution Admins can initiate
-      enrollment; students cannot query or download peer biometric vectors.
-   4. Cryptographic Storage: Sensitive identity records are stored in encrypted database
-      volumes with salted password hashes."
-
-
-Q29. "What happens if the server crashes while retraining the model?"
---------------------------------------------------------------------------------
-A: "We engineered an Atomic File Replacement strategy in the background worker:
-   1. When `recognizer.train()` completes, it writes to a temporary file:
-      `data/classifier.xml.tmp`.
-   2. Only after the temporary file is completely written and verified does the OS
-      execute `os.replace("data/classifier.xml.tmp", "data/classifier.xml")`.
-   3. In POSIX and Windows filesystems, `os.replace` is an atomic system call. If power
-      fails mid-training, the existing `classifier.xml` remains 100% intact and uncorrupted,
-      preventing server crashes upon reboot."
-
-
-Q30. "Summary Question: Why should CoopSync AI win Smart India Hackathon 2026?"
---------------------------------------------------------------------------------
-A: "CoopSync AI is not a weekend prototype with mock buttons. It is a complete, working,
-   production-grade ecosystem that directly solves every facet of Problem Statement SIH26087:
-   - We eliminate proxy attendance with touchless face biometrics + anti-spoofing +
-     dynamic 30-second cryptographic QR codes + real-device GPS geofencing.
-   - We eliminate certificate fraud with ReportLab vector PDFs and live QR verification.
-   - We bridge the rural cooperative employment gap with automated AI skill matching.
-   - We ensure 100% operational uptime with our offline sync queue.
-   - And we did it with zero expensive hardware requirements, making it ready for
-     immediate rollout across cooperative training institutions nationwide today."
-================================================================================
-                        END OF INTERVIEW QUESTIONS & ANSWERS
-================================================================================
+COOPSYNC AI  |  TECHNICAL INTERVIEW AND VIVA
+Smart India Hackathon 2026  |  SIH26087  |  Smart Education
+Cooperative training, attendance, learning and employment
+
+How to rehearse
+Answer the question in your first sentence. Give one example from the demo.
+If the interviewer asks for implementation details, use the code references
+at the end. Describe your own contribution separately from the team's work.
+
+01  PROJECT AND DESIGN
+==========================================================================
+
+Q1. What did you build?
+We built a portal where cooperative training staff can record attendance,
+review learning progress and follow up with learners. Students can view
+their records, enroll in courses, verify certificates and apply for jobs.
+A useful example is a trainer starting the webcam once and checking each
+new attendance entry against the class roster.
+
+Q2. What problem does it solve?
+A trainer taking attendance on paper must later reconcile names, dates and
+course records. We use a registered student ID across workflows so the
+trainer can trace a scan to a student and review the resulting record.
+
+Q3. Where does AI actually contribute?
+Computer vision detects and matches faces. A separate classification model
+estimates student risk. The campus distance calculation, duplicate check
+and skill overlap score follow explicit rules. Each needs a different test.
+
+Q4. How does a request travel through the system?
+React and TypeScript collect the input. FastAPI validates the request,
+checks the signed-in user's role and calls the relevant service. SQLAlchemy
+reads or writes the database. The browser displays the returned result.
+We use SQLite locally. The Compose configuration also provides PostgreSQL.
+
+Q5. What was the most valuable bug you found?
+The feedback form sent a student's ID where the API expected a prediction
+ID. It could display success after a failed request. The profile now
+includes the prediction ID, the server checks that it belongs to the user,
+and the interface confirms success only after the API accepts the feedback.
+
+
+02  FACE RECOGNITION AND CONTINUOUS ATTENDANCE
+==========================================================================
+
+Q6. What is the difference between detection and recognition?
+Detection locates faces in an image. Recognition compares a detected face
+with enrolled examples. A face can be visible yet remain unrecognized.
+Attendance also requires the predicted ID to match a student account.
+
+Q7. Why use Haar cascades and LBPH?
+OpenCV provides a local CPU-based pipeline we could run on the project
+laptop. The Haar cascade locates faces. Local Binary Patterns Histograms
+(LBPH) describes texture in regions of a face and compares those histograms
+with enrolled examples. Lighting, pose and cropping affect the comparison.
+
+Q8. What preprocessing happens before prediction?
+We convert to grayscale and look for faces at multiple scales. We ignore
+small candidate regions and require five neighboring detections. If the
+first pass finds none, we retry on a histogram-equalized frame. We resize
+the face crop to 200 x 200 pixels and equalize it before LBPH prediction.
+
+Q9. What does a displayed match score of 68 mean?
+It is a transformed LBPH distance. Lower distance gives a higher score.
+The code rounds 100 - 0.46 x distance to one decimal, clips it to 35–99
+and rejects scores below 65. A distance of 70 gives 67.8. That number
+does not establish a 67.8 percent probability of correct identification.
+
+Q10. How do you check image quality?
+The variance of the Laplacian measures edge detail in the face crop.
+A value of 45 or less fails the sharpness check. A sharp printed picture
+can also contain strong edges. We cannot establish liveness from this
+measurement alone. A separate presentation-attack evaluation is needed.
+
+Q11. How does a webcam scan decide whom to mark?
+The browser captures three JPEG frames about 160 milliseconds apart.
+At least two must match the same ID. A competing identity or a frame with
+multiple detected faces rejects the burst. The server uses the lowest
+accepted score among the matching frames.
+
+  A, A, no match     Accept A if the remaining account checks pass.
+  A, A, B            Reject because the identities conflict.
+  A, no match, none  Reject because there is only one match.
+  Three empty frames Return NO_FACE and wait for the next student.
+
+This rule applies to webcam bursts. The single-image upload path is separate.
+
+Q12. What happens when a trainer starts continuous attendance?
+In Face AI, an admin or trainer starts the loop once. The browser waits
+for each response before scheduling another burst. A new identity updates
+the result and roster. Holding the same face in view does not repeatedly
+increase the counter. An empty view resets the previous identity. Hiding
+the tab stops the loop. The trainer can also stop it manually.
+
+Q13. Can two people stand in front of the camera together?
+The supported workflow is one person at a time. If the detector sees
+multiple faces, the app asks people to separate. Simultaneous attendance
+would need tracking, identity association across frames and independent
+decisions for each track. Those are future work.
+
+Q14. Why might a present student be missing from the roster?
+First check that the camera is live and the person is well lit. Next check
+for a consistent match, a registered student account with the same ID and
+an existing record for today. A model label alone cannot create attendance.
+If the cause remains unclear, use a supervised roster review.
+
+Q15. What prevents duplicate attendance?
+The endpoint looks for an existing attendance row for that user and date.
+A repeat returns the existing record with is_duplicate set. The visible
+counter counts new rows in this run. It can show zero for a student who
+was already present. The current rule is daily, so two separate lectures
+on the same day need a session-based design.
+
+Q16. Is the check safe under simultaneous requests from two devices?
+A lookup followed by an insert can race. The browser serializes its own
+requests, but multiple devices can still submit at once. I would enforce
+the chosen attendance key with a database uniqueness constraint, handle
+conflicts in a transaction and test parallel submissions.
+
+Q17. What did the live webcam test actually establish?
+One enrolled volunteer completed nine three-frame scans in the final
+well-lit run. All nine matched the expected ID. A dimmer run had no clear
+detections. We also tested continuous mode with that volunteer and replayed
+stored samples for three registered IDs in sequence. The replay verified
+record handling. In a later live session the roster showed one earlier
+entry, no new marks and no duplicates. Without a confirmed participant
+list, we cannot say how many students were missed or estimate class accuracy.
+
+Q18. How would you evaluate recognition properly?
+Collect consented evaluation images on different days from enrollment.
+Test enrolled and unknown participants across cameras, poses and lighting.
+Report wrong matches, missed matches, failure to detect, retry counts and
+time to confirmation. Tune on a separate validation set and report results
+on held-out sessions. Count people and sessions as well as frames.
+
+Q19. How are new students enrolled?
+Register the student's profile first. With consent, staff capture samples
+through the enrollment interface, check sample quality and start training.
+A background job builds a new classifier and reloads the model. Check the
+completion status and perform a fresh scan before relying on the new ID.
+
+Q20. What if retraining fails?
+The training manager maintains a backup and has a recovery path. Check the
+job status and verify a known identity before continuing. An accepted
+training request only means the job was submitted.
+
+
+03  QR ATTENDANCE AND DEVICE LOCATION
+==========================================================================
+
+Q21. Are face recognition and QR both required?
+They are separate attendance paths. A webcam scan identifies the person.
+For QR check-in, a signed-in student submits the classroom token and a
+location reading. A valid face-only record does not prove GPS verification.
+
+Q22. How does the QR workflow work?
+A trainer generates a classroom code with a session ID and an expiry time.
+The default lifetime is 30 seconds. The server validates the token, checks
+student identity, checks for repeats and evaluates location before saving
+a new check-in. A short expiry limits the window for sharing. It cannot
+guarantee that nobody shares a screenshot.
+
+Q23. How does the geofence work?
+The server uses the Haversine formula to estimate distance between two
+latitude/longitude pairs on Earth. The tested settings allowed a 50 m
+campus radius and a reported location error of at most 100 m. These are
+different quantities. The institution can configure both.
+
+Q24. Why did the laptop fail even when location was enabled?
+Windows supplied Wi-Fi estimates with reported errors of 127–146 m across
+the tests. Those exceeded the configured 100 m maximum. A poor reading
+does not prove that the student is outside the campus. The correct result
+is an unverified check-in and a clear request to retry.
+
+Q25. What changed in location acquisition?
+Every scan requests a fresh high-accuracy reading. The client can make up
+to six attempts over roughly 15 seconds. It rejects stale or invalid fixes
+and reports the best observed accuracy when none qualifies. Permission
+denial ends the attempt. The server still checks the submitted reading.
+
+Q26. Did you verify a successful GPS check-in?
+A controlled browser test supplied a 146 m reading followed by a 5 m
+reading at the test campus. The retry succeeded. The live laptop test
+correctly rejected the coarse Wi-Fi reading. A successful on-campus
+check-in using a real GPS-enabled phone remains to be demonstrated.
+
+
+04  LEARNING, PREDICTION AND PLACEMENT
+==========================================================================
+
+Q27. How does course enrollment connect to certification?
+The backend links a student to a course and tracks progress. Certificate
+generation checks that enrollment is Completed with 100 percent progress.
+A student who only enrolled should not receive a completion credential.
+
+Q28. How can a reviewer verify a certificate?
+Download the ReportLab PDF and check its certificate number against the
+verification endpoint. Compare the recipient, course and current status.
+The record can be revoked. A PDF on its own cannot establish current status.
+
+Q29. How does Early Warning AI work?
+The system extracts features such as attendance, assessment results, course
+completion, skills and placement readiness. Staff can inspect a prediction,
+see contributing factors and record an intervention. A trainer should
+review the evidence and speak with the student before taking action.
+
+Q30. How was the prediction model evaluated?
+The training code generates 400 synthetic examples and uses a stratified
+75/25 split. It also implements five-fold stratified cross-validation.
+Random forest and logistic regression are available. These exercises test
+the pipeline. Real student outcomes are needed to establish predictive value.
+
+Q31. Why compare logistic regression and random forest?
+Logistic regression gives a straightforward baseline. A forest can model
+nonlinear relationships. I would compare per-class precision and recall,
+the confusion matrix and the cost of missed support cases on the same data.
+A higher overall score can still conceal poor recall for a small group.
+
+Q32. How is a job match calculated?
+The application normalizes skill text and compares each required skill with
+the student's list, including substring matches. Matching two of three
+requirements gives round(2 / 3 x 100) = 67 percent. Ambiguous abbreviations
+can produce false matches. The score is a guide for exploring vacancies.
+
+Q33. Is the AI Advisor always connected to an external model?
+It can use local responses and supports optional configured providers.
+Before a demo, check the active provider. Use sample questions and avoid
+putting student details or API keys on the projector.
+
+
+05  RELIABILITY, RESPONSIBILITY AND NEXT STEPS
+==========================================================================
+
+Q34. What happens when connectivity fails?
+The portal can synchronize queued records through the offline sync route.
+For a failed live face request, the UI cannot confirm attendance. Review
+the roster before retrying. If the server saved a row just before the
+connection failed, the next check may correctly report a duplicate.
+
+Q35. How do you protect student information?
+In the demo we use temporary databases and test accounts. For a pilot,
+document consent, limit access and retention, define a deletion process
+for samples and trained artifacts, and offer a supervised alternative.
+The application uses stored enrollment images and a classifier. Do not
+tell the panel that it stores only anonymous numbers.
+
+Q36. What would change for a multi-campus rollout?
+Keep the API and database separate, use PostgreSQL, move shared session
+state out of individual web processes, queue training work and version
+models per institution. Validate access boundaries, backup restoration,
+concurrent check-ins and response times before expanding the pilot.
+
+Q37. What evidence can you show today?
+The recorded test runs include 57 Chrome action checks, 34 frontend tests
+and a separate continuous-attendance exercise. They cover different scopes.
+The webcam exercise confirmed one new row and no repeat for the volunteer.
+These counts are test results, not a guarantee that every scenario works.
+
+Q38. What is the most important improvement you would make next?
+I would make missed scans easier to investigate. Record a reason such as
+no face, conflicting matches or unregistered ID without retaining extra
+camera frames. Then run a supervised classroom trial and compare each
+result with a manually checked roster.
+
+
+CODE MAP  |  Paths relative to CoopSyncAI
+==========================================================================
+Camera and controls    frontend/src/components/FaceAttendanceView.tsx
+Frame matching         backend/face_engine.py
+Attendance decisions   backend/app/routers/attendance_router.py
+Location retries       frontend/src/location.ts
+Geofence rules         backend/app/services/geofence.py
+QR sessions            backend/qr_engine.py
+Student risk           backend/risk_engine.py
+Prediction feedback    backend/app/routers/risk_router.py
+Courses and awards     backend/app/routers/lms_router.py
+                       backend/app/routers/certificates_router.py
+Skills and advisor     backend/ai_engine.py
+Browser tests          browser_check.py and check_continuous.py

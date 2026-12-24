@@ -1,0 +1,62 @@
+CoopSync AI
+ADMIN PORTAL • NCCT
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+Analytics
+Attendance Roster
+Early Warning AI
+Face AI
+QR Attendance
+Programmes
+Student ERP
+Courses
+Certificates
+Job Portal
+AI Advisor
+LIVE SYNC
+Demo admin
+ADMIN
+ID: ADM998
+Exit Portal
+Dynamic QR & Real GPS Attendance Module
+30S AUTO-EXPIRING HASH
+REAL GPS GEOFENCING
+
+High-integrity attendance combining dynamically salted 30-second QR codes with authoritative device browser GPS geofencing. Validates physical student presence within the campus radius.
+
+Trainer Broadcast View
+Student Mobile Scanner
+Dynamic Classroom Attendance QR
+29s
+
+Session: CoopSync Daily Attendance - Hall 4B
+
+This QR automatically rotates every 30 seconds with SHA-256 HMAC salt to block proxy screenshots.
+
+Refresh Token Now
+Configured Geofence Perimeter
+BACKEND ENFORCED
+Cooperative Skill Center (NCCT / VAMNICOM)
+ACTIVE ANCHOR
+Campus Latitude
+28.613900° N
+Campus Longitude
+77.209000° E
+Allowed Attendance Radius
+50M RADIUS
+
+Students must be physically within 50 meters of the campus center. Calculations use the great-circle Haversine formula on the backend.
+
+Max Allowed Accuracy Error
+±100M MAX
+
+The browser may use Wi-Fi or GPS. If accuracy stays low, try a GPS-enabled phone.
+
+Test student check-in as Demo admin (ADM998):
+
+Acquire Device GPS & Verify Scan
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 10 Enrolled
+Enterprise Ready

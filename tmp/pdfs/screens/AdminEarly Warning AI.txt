@@ -1,0 +1,62 @@
+CoopSync AI
+ADMIN PORTAL • NCCT
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+Analytics
+Attendance Roster
+Early Warning AI
+Face AI
+QR Attendance
+Programmes
+Student ERP
+Courses
+Certificates
+Job Portal
+AI Advisor
+LIVE SYNC
+Demo admin
+ADMIN
+ID: ADM998
+Exit Portal
+INSTITUTIONAL EARLY WARNING ENGINE
+AI Student Performance Prediction & Early Warning System
+
+Enterprise multi-factor machine learning pipeline predicting academic failure, debarment risks, low attendance, and cooperative skill stagnation with local SHAP explainability.
+
+Recalculate Predictions
+ML Model Telemetry
+STUDENTS MONITORED
+0
+100% Cohort Coverage
+HIGH-RISK DEBARMENT ALERTS
+0(%)
+Immediate Intervention Needed
+MEDIUM-RISK MONITORING
+0(%)
+Watchlist / Peer Coaching
+MODEL VALIDATION F1-SCORE
+94.8%
+Random Forest
+ACTIVE INTERVENTIONS
+0
+0 Pending Action
+Cohort Risk Level Distribution
+ALL DEPARTMENTS
+Attendance vs Academic Performance Correlation
+< 75% DEBARMENT RISK
+Department-Wise Risk Distribution
+REAL-TIME DB SYNC
+Early Warning Risk Reduction Trend
+POST-INTERVENTION
+All Risk Tiers
+🔴 High Risk
+🟡 Medium Risk
+🟢 Low Risk
+Actionable Early Warning Student Roster
+Showing 0 of 0 students
+STUDENT PROFILE	DEPARTMENT & SEM	ATTENDANCE	ASSESSMENTS	RISK INDEX	PRIMARY RISK DRIVERS	INTERVENTION	ACTIONS
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 10 Enrolled
+Enterprise Ready

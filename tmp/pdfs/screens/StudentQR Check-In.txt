@@ -1,0 +1,50 @@
+CoopSync AI
+STUDENT PORTAL
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+My Analytics & Graphs
+My Performance AI
+My Courses
+Face AI Attendance
+QR Check-In
+Programmes
+My Certificates
+Job Board
+Student Directory
+AI Advisor
+LIVE SYNC
+Demo student
+STUDENT
+ID: 99001
+Exit Portal
+Dynamic QR & Real GPS Attendance Module
+30S AUTO-EXPIRING HASH
+REAL GPS GEOFENCING
+
+High-integrity attendance combining dynamically salted 30-second QR codes with authoritative device browser GPS geofencing. Validates physical student presence within the campus radius.
+
+Student Mobile Scanner
+Student Real-Time Attendance Verification
+
+Logged in as: Demo student (ID: 99001)
+
+Live Device Geolocation Telemetry
+○ PERMISSION REQUIRED
+Device Latitude
+Pending Check-In
+Device Longitude
+Pending Check-In
+Signal Accuracy
+---
+Campus Distance
+---
+Active Classroom QR Payload Token:
+
+Location permission will be prompted automatically upon submitting attendance.
+
+Verify GPS & Mark Attendance
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 1 Enrolled
+Enterprise Ready

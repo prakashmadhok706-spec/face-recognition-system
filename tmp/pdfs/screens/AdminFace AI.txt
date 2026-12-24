@@ -1,0 +1,65 @@
+CoopSync AI
+ADMIN PORTAL • NCCT
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+Analytics
+Attendance Roster
+Early Warning AI
+Face AI
+QR Attendance
+Programmes
+Student ERP
+Courses
+Certificates
+Job Portal
+AI Advisor
+LIVE SYNC
+Demo admin
+ADMIN
+ID: ADM998
+Exit Portal
+AI Face Biometrics & Anti-Spoof Attendance
+LIVE LBPH ENGINE
+
+Face the camera one at a time. Hold still until the attendance result appears.
+
+Web Face Enrollment
+Train LBPH Model (train.py)
+Launch Desktop OpenCV GUI
+Webcam Biometric Feed
+30 FPS AI SIMULATION
+Use Hardware Camera
+Hardware webcam blocked in browser. AI Simulation Mode active. To enable webcam: click 🔒 lock icon in address bar → Allow Camera.
+Retry
+Demo admin (ID: ADM998)
+AI Biometric Simulation Active • 30 FPS
+Start continuous attendance
+0 newly marked
+
+Connect a live webcam to start.
+
+Scan Face & Mark Attendance
+Upload Image
+Instant Biometric Recognition Samples (No Camera Required)
+Demo student
+ID: 2
+Biometric Verification Result
+BIOMETRIC SECURITY MODULE
+
+Position yourself before the camera and click "Scan Face & Mark Attendance" to trigger facial recognition.
+
+Anti-Spoofing & Liveness Telemetry
+ACTIVE PROTECTION
+82.5 / 100
+
+Checks skin texture frequency, Laplacian variance, and blocks static photograph injection.
+
+Today's Real-Time Biometric Attendance Roster
+Refresh Roster
+Student	Student ID	Verification Method	Confidence	Date & Time	Status
+No attendance records captured yet for this session.
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 10 Enrolled
+Enterprise Ready

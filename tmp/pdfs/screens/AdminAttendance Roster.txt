@@ -1,0 +1,67 @@
+CoopSync AI
+ADMIN PORTAL • NCCT
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+Analytics
+Attendance Roster
+Early Warning AI
+Face AI
+QR Attendance
+Programmes
+Student ERP
+Courses
+Certificates
+Job Portal
+AI Advisor
+LIVE SYNC
+Demo admin
+ADMIN
+ID: ADM998
+Exit Portal
+Student Attendance Roster & Manual Verification
+NCCT MODULE 1B
+ADMIN EDIT CONTROLS ACTIVE
+
+Comprehensive institutional attendance roster. Inspect real-time face biometric and QR scan logs, resolve camera/lighting discrepancies, and make verified manual overrides with permanent audit logging.
+
+Campus Geofence Perimeter
+Mark Manual Attendance
+Export Audit CSV
+Total Attendance Records
+0
+
+Synchronized with SQLite & CSV
+
+Face Biometrics (LBPH)
+0
+
+Anti-Spoof Liveness Verified
+
+Dynamic QR Scans
+0
+
+Single-Use Token Authenticated
+
+Admin Manual Overrides
+0
+
+Discrepancy Resolution
+
+All Dates
+Today Only (2026-12-23)
+All Statuses
+Present
+Late
+Excused
+All Methods
+Face Recognition
+QR Verification
+Manual Override
+Showing 0 records
+Record ID	Student	Date & Time	Verification Method	Confidence / Liveness	GPS Telemetry & Geofence	Status	Admin Actions
+No attendance records match your filter criteria.
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 10 Enrolled
+Enterprise Ready

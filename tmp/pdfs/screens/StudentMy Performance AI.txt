@@ -1,0 +1,89 @@
+CoopSync AI
+STUDENT PORTAL
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+My Analytics & Graphs
+My Performance AI
+My Courses
+Face AI Attendance
+QR Check-In
+Programmes
+My Certificates
+Job Board
+Student Directory
+AI Advisor
+LIVE SYNC
+Demo student
+STUDENT
+ID: 99001
+Exit Portal
+AI ACADEMIC DIAGNOSTIC SYSTEM
+My Academic Performance & Early Warning Insights
+
+Continuous predictive evaluation analyzing attendance thresholds, modular quiz benchmarks, LMS progress, and cooperative placement readiness.
+
+Model Status
+Random Forest Active
+OVERALL RISK DIAGNOSTIC
+54/100
+HIGH RISK
+BIOMETRIC ATTENDANCE RATE
+0%
+Required: 75.0% Minimum
+ACADEMIC ASSESSMENT AVG
+87.6%
+Across Quizzes & Labs
+PLACEMENT READINESS MATCH
+30.8%
+4 Verified Skills
+Why Did I Receive This Risk Score?
+
+The model evaluates 5 orthogonal criteria. Below is the transparent breakdown of point impacts on your profile:
+
+Attendance
+Actual: 0.0% (Target: 75.0%)
++100 pts risk
+WEIGHT 35%
+Academic
+Actual: 87.6% (Target: 65.0%)
++0 pts risk
+WEIGHT 30%
+Course Completion
+Actual: 0.0% (Target: 75.0%)
++100 pts risk
+WEIGHT 15%
+Skills
+Actual: 4 technical skills (Target: 4+ skills)
++0 pts risk
+WEIGHT 10%
+Placement Readiness
+Actual: 30.8% match (Target: 65.0%)
++44.5 pts risk
+WEIGHT 10%
+Prescriptive Action & Study Plan
+
+AI-generated personalized action items to reduce academic debarment risk and boost placement standing:
+
+1
+Schedule 1-on-1 attendance counseling with department faculty mentor.
+2
+Enable automated daily geofence check-in reminders on student device.
+3
+Establish milestone-based modular checkpoints with the course trainer.
+4
+Recommend enrollment in cooperative resume clinic and technical mock interview prep.
+5
+Suggest completing 2 hands-on computer vision or ERP certification projects.
+Faculty Mentoring & Support Interventions
+ACADEMIC COUNSELING
+Browser check
+
+Test feedback
+
+Assigned by: Demo admin • Follow-up: TBD
+PENDING
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 1 Enrolled
+Enterprise Ready

@@ -1,62 +1,83 @@
-================================================================================
-          CoopSync AI -- RAPID INTERVIEW CHEAT SHEET & VIVA SUMMARY
-          Smart India Hackathon 2026 | Problem Statement: SIH26087
-================================================================================
+COOPSYNC AI  |  LAST-MINUTE VIVA SHEET
+Smart India Hackathon 2026  |  SIH26087
 
---- 1. PROJECT ESSENTIALS ---
+OPENING  |  20 seconds
+“CoopSync AI helps a training institute follow a learner from attendance
+to course completion and job applications. I’ll demonstrate one classroom
+task. A trainer starts the webcam once, students approach one at a time,
+and the trainer checks the results against the roster.”
 
-Q1: What is CoopSync AI in one line?
-A: An end-to-end AI-powered Cooperative ERP combining Dual-Biometric Attendance (Face + QR), Real GPS Geofencing, LMS Learning, Digital Certificates, and AI Job Placement.
+NUMBERS TO REMEMBER
+  3 frames       Require two matching IDs and no competing identity.
+  200 x 200      Normalized face crop in pixels.
+  65             Minimum LBPH display score. It is a distance conversion.
+  45             Edge variance must exceed 45. This checks sharpness.
+  30 seconds     Default QR lifetime.
+  50 m           Tested campus radius.
+  100 m          Maximum reported location error in the tested configuration.
+  127–146 m      Real Wi-Fi estimates failed the accuracy check.
+  400            Synthetic examples used for risk-model training.
 
-Q2: What is the Problem Statement ID and Theme?
-A: SIH26087 | Theme: Smart Education / Cooperative Digital Transformation (Ministry of Cooperation / NCCT).
+RAPID QUESTIONS  |  Say the first sentence, then pause.
 
-Q3: What is the complete technology stack?
-A: Python FastAPI (Backend), React 19 + TypeScript + Vite (Frontend), OpenCV LBPH (Computer Vision), SQLAlchemy + SQLite/Postgres (Database), ReportLab (PDFs), Docker (Deployment).
+01  Why this project?
+    One student ID connects attendance, learning and placement records.
 
+02  What powers it?
+    React and TypeScript call FastAPI. OpenCV processes images. SQLAlchemy
+    connects to SQLite locally, with PostgreSQL available through Compose.
 
---- 2. BIOMETRIC ATTENDANCE & ANTI-SPOOFING ---
+03  How does face recognition work?
+    Haar locates a face. LBPH compares local texture with enrolled examples.
+    A valid prediction must also map to a registered student.
 
-Q4: Which face recognition algorithm is used and why?
-A: OpenCV LBPH (Local Binary Pattern Histogram) with Haar Cascade. Chosen because it runs in <5ms on basic Dual-Core CPUs without any GPU, handles lighting variation, and models train in ~1 second.
+04  How does automatic mode work?
+    Admin or trainer → Face AI → Start continuous attendance. Keep the tab
+    visible. Wait for confirmation, step aside and let the next person enter.
 
-Q5: How does the anti-spoofing / liveness check work?
-A: Uses Laplacian Variance (second derivative filter). Real live human skin has rich micro-texture yielding variance > 45.0. Flat 2D printed photos and smartphone screens have low texture (<38) and are immediately rejected.
+05  What if two people appear?
+    A detected group is rejected. A burst with two different IDs also fails.
 
-Q6: What is the face confidence formula and rejection threshold?
-A: Formula: Confidence = max(35.0, min(99.0, round(100 - (dist * 0.46), 1))).
-   Confidence >= 65.0% (Distance <= 76) is accepted; confidence < 65% is rejected as "Unknown Face".
+06  Why might the counter stay at zero?
+    It counts new records this run. Check today's roster for an earlier
+    entry, then check lighting, enrollment and the student ID mapping.
 
+07  Can a printed photo pass?
+    A sharp photo may pass the texture test. Stronger liveness testing is
+    still needed. Avoid promising complete protection.
 
---- 3. GPS GEOFENCING & QR SECURITY ---
+08  What did you test with a real person?
+    One volunteer matched in nine of nine three-frame scans in the final
+    well-lit run. A dim run failed. Three different IDs were tested using
+    stored samples. We still need a live group trial.
 
-Q7: How does GPS Geofencing prevent remote attendance?
-A: Backend calculates the Haversine Great-Circle distance between the student's device GPS and the campus coordinates. If the student is > 50 meters away or GPS accuracy is > 100m, attendance is rejected.
+09  Why was GPS rejected?
+    Wi-Fi accuracy exceeded the configured limit. The app retries up to
+    six times. A simulated 146 m to 5 m improvement tested recovery.
 
-Q8: How does the dynamic QR attendance system work?
-A: Teacher displays a dynamic QR code that expires in exactly 30 seconds. Each QR has a SHA-256 HMAC cryptographic signature tied to a secret salt and timestamp. Replay scans and screenshot sharing are completely blocked.
+10  How does certification work?
+    Completed enrollment and 100 percent progress are required. Check
+    the certificate number and current status against the backend.
 
+11  Where is machine learning used?
+    The risk module supports random forest and logistic regression.
+    Training uses synthetic examples. A trainer reviews each prediction.
 
---- 4. ERP, CERTIFICATES & AI PLACEMENT ---
+12  What does a 67 percent job match mean?
+    Two of three required skills matched. It says nothing about hiring odds.
 
-Q9: How are digital certificates made fraud-proof?
-A: Generated as vector PDFs via ReportLab with an embedded verification QR code linking to `/api/certificates/verify/{cert_no}`. Anyone scanning the QR verifies the authentic record directly from the live database.
+13  What if a request fails?
+    Check the roster before retrying. A failed confirmation leaves the
+    outcome uncertain. Use a supervised alternative if the issue persists.
 
-Q10: How does the AI Skill-to-Job Matching work?
-A: Evaluates set-theoretic intersection between student skills (from ERP & LMS) and corporate job requirements with a baseline market bonus, categorizing candidates as High Match (>=85%), Moderate Match, or Skill Gap.
+14  What would you improve first?
+    Add privacy-conscious failure reasons and assess missed and incorrect
+    matches in a supervised classroom trial.
 
-Q11: Is the AI Advisor chatbot an LLM?
-A: It is an intelligent, deterministic semantic parser that reads live database records (attendance %, courses, job openings) with zero cloud cost, 2ms response time, and zero hallucinations.
+CLOSING
+“The result I would ask you to inspect is the roster. Each present student
+should have one correct entry, and the trainer should be able to investigate
+any missing entry.”
 
-
---- 5. SYSTEM ARCHITECTURE & FAULT TOLERANCE ---
-
-Q12: What happens if the internet goes down during class?
-A: Offline mode automatically buffers attendance in the browser's localStorage. When internet reconnects, it auto-syncs to the backend where GPS and duplicate checks are re-validated.
-
-Q13: How does in-browser face enrollment and retraining work?
-A: Captures 50 face samples at 130ms intervals with real-time pose and blur guidance, updates student CSV/DB, and launches a background daemon thread that retrains `classifier.xml` atomically in ~1 second without server restart.
-
-Q14: How would you scale this to 100,000 students across 500 institutes?
-A: Replace SQLite with PostgreSQL (PgBouncer), move QR session state to Redis, offload face vector embeddings to a GPU FAISS cluster, and store assets in AWS S3 with Docker/Kubernetes autoscaling.
-================================================================================
+For deeper answers, open INTERVIEW_QUESTIONS.txt. For stage timing and demo
+recovery, open PRESENTATION_GUIDE.txt.

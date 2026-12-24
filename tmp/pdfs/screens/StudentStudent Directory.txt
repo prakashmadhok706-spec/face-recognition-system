@@ -1,0 +1,55 @@
+CoopSync AI
+STUDENT PORTAL
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+My Analytics & Graphs
+My Performance AI
+My Courses
+Face AI Attendance
+QR Check-In
+Programmes
+My Certificates
+Job Board
+Student Directory
+AI Advisor
+LIVE SYNC
+Demo student
+STUDENT
+ID: 99001
+Exit Portal
+Student ERP & Capacity Profiles
+ACADEMIC RECORDS
+
+Unified student roster matching NCCT ERP specifications. Track attendance percentages, skills development, course credits, and verified digital credentials in real time.
+
+STUDENT DIRECTORY (READ-ONLY)
+All Departments
+Dairy Cooperative
+Computer Science
+Agri-Tech
+Cooperative Admin
+PRESENT TODAY
+Demo student
+
+Roll: 2400300100305
+
+ID: 99001 • 5th Semester
+
+Dept: Computer Science & Engineering
+
+student@example.test
+
+Attendance Ratio
+100%
+Tech Stack & Competencies
+Python
+OpenCV
+Machine Learning
+React
+B.Tech • 3rd Year
+Graphs
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 1 Enrolled
+Enterprise Ready

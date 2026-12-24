@@ -1,0 +1,37 @@
+CoopSync AI
+ADMIN PORTAL • NCCT
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+Analytics
+Attendance Roster
+Early Warning AI
+Face AI
+QR Attendance
+Programmes
+Student ERP
+Courses
+Certificates
+Job Portal
+AI Advisor
+LIVE SYNC
+Demo admin
+ADMIN
+ID: ADM998
+Exit Portal
+Student ERP & Capacity Profiles
+ACADEMIC RECORDS
+
+Unified student roster matching NCCT ERP specifications. Track attendance percentages, skills development, course credits, and verified digital credentials in real time.
+
+Web Face Enrollment
+Register Student (student.py)
+All Departments
+Dairy Cooperative
+Computer Science
+Agri-Tech
+Cooperative Admin
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 10 Enrolled
+Enterprise Ready

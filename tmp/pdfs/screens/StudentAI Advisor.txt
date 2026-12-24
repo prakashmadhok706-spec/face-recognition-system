@@ -1,0 +1,40 @@
+CoopSync AI
+STUDENT PORTAL
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+My Analytics & Graphs
+My Performance AI
+My Courses
+Face AI Attendance
+QR Check-In
+Programmes
+My Certificates
+Job Board
+Student Directory
+AI Advisor
+LIVE SYNC
+Demo student
+STUDENT
+ID: 99001
+Exit Portal
+CoopSync AI Advisor
+Local RAG + Encyclopedia Mode
+Hello Demo student! I am your CoopSync AI Advisor for Smart India Hackathon 2026 (SIH26087).
+I have live access to your cooperative ERP database and can answer questions about:
+•
+Attendance & Exam Eligibility – GPS-verified attendance records
+•
+Courses & YouTube LMS – enroll, study, earn certified credentials
+•
+AI Employment Matching – AMUL, IFFCO, Sahakar FinTech openings
+•
+Any General Topic – science, math, engineering, coding
+💡 Tip: Click ⚙️ AI Settings to connect a free Gemini or Groq key for full conversational AI on any topic!
+How many attendance days do I have?
+Recommend jobs for my skill profile
+What is machine learning?
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 1 Enrolled
+Enterprise Ready

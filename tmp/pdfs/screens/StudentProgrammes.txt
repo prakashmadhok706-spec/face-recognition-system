@@ -1,0 +1,105 @@
+CoopSync AI
+STUDENT PORTAL
+
+Cooperative ERP, Face Biometrics & Employment Ecosystem
+
+My Analytics & Graphs
+My Performance AI
+My Courses
+Face AI Attendance
+QR Check-In
+Programmes
+My Certificates
+Job Board
+Student Directory
+AI Advisor
+LIVE SYNC
+Demo student
+STUDENT
+ID: 99001
+Exit Portal
+Programme Management & Institution Scheduling
+NCCT MODULE 2
+
+Manage trainee nominations, institution timetables, venue allocations (VAMNICOM, RICMs, ICMs), and hostel/logistics facilities under National Council for Cooperative Training (NCCT).
+
+TRAINEE PORTAL (READ-ONLY)
+Active Programmes
+2
+
+Currently accepting nominations
+
+Hostel Accommodation
+3 Centers
+
+Room & boarding logistics
+
+Partner Institutions
+14 Institutions
+
+VAMNICOM, RICMs, & ICMs
+
+Total Enrolled Trainees
+148 / 205
+
+72.5% Seat Occupancy
+
+All
+Open
+Closed
+Upcoming
+Showing 4 programmes
+Training Programmes Roster
+NCCT National Register 2026-2027
+Programme Title	Start Date	Location / Venue	Hostel & Facilities	Enrolled / Capacity	Status	Action
+
+Dairy Cooperative Training & Tech
+VAMNICOM (National Institute)
+	
+12 Nov 2026
+	
+VAMNICOM, Pune
+	
+HOSTEL ROOM ALLOCATED	
+48 / 60
+	
+OPEN	Nominate Trainee
+
+PACS Management & ERP Systems
+Regional Institute of Cooperative Management
+	
+05 Dec 2026
+	
+RICM, Bengaluru
+	
+HOSTEL ROOM ALLOCATED	
+42 / 50
+	
+OPEN	Nominate Trainee
+
+Digital Literacy & Biometric Attendance
+Institute of Cooperative Management
+	
+18 Dec 2026
+	
+ICM, Lucknow
+	DAY SCHOLAR ONLY	
+40 / 40
+	
+CLOSED	Registration Closed
+
+Cooperative Banking & Auditing ERP
+Institute of Cooperative Management
+	
+10 Jan 2027
+	
+ICM, Jaipur
+	
+HOSTEL ROOM ALLOCATED	
+18 / 55
+	
+UPCOMING	Registration Closed
+CoopSync AI Ecosystem – Smart Education & Cooperative Digital Transformation•NCCT Enterprise ERP Platform
+LBPH Face Classifier: Active
+Dataset: 1 Enrolled
+Enterprise Ready

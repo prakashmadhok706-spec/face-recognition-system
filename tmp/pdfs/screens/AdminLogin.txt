@@ -1,0 +1,60 @@
+CoopSync AI
+SIH 2024 • SIH26087
+
+National Council for Cooperative Training (NCCT) • Ministry of Cooperation
+
+Institutional Core Online
+APEX NATIONAL COOPERATIVE EDUCATION PLATFORM
+CoopSync AI
+
+Integrated Cooperative Training, Learning & Employment Ecosystem
+
+Empowering cooperative institutions, state councils, and affiliated trainees through AI-driven biometric attendance, verifiable certifications, accredited training curricula, and dedicated industry placements.
+
+Governance & Staff
+Admin Portal
+
+Manage courses, training programmes, students, attendance, certifications, and institutional analytics.
+
+Institutional Attendance & Anti-Spoof Logs
+Multi-Campus Training Programmes & Student ERP
+Course LMS & Verifiable Digital Certificates
+Login as Admin
+Candidates & Trainees
+Student Portal
+
+Access enrolled courses, learning materials, face recognition attendance, QR attendance, certificates, and employment opportunities.
+
+One-Touch Face Biometric & QR Attendance
+Curated Cooperative LMS Modules & Progress Tracking
+Verified Credentials & Cooperative Job Placement
+Login as Student
+Face Biometrics & Anti-Spoof
+
+Local LBPH model with liveness validation prevents proxy attendance across training centers.
+
+NCCT Cooperative ERP
+
+Full lifecycle management for RICMs, ICMs, university cooperative chairs, and staff.
+
+Verifiable Certificates
+
+Tamper-proof digital credentials with dynamic QR codes for instant employer validation.
+
+Cooperative Placement
+
+Skill-match scoring connects certified trainees directly to dairy, banking & agricultural co-ops.
+
+Admin Portal
+National & Institutional Authorities
+🔑 Sign In
+✨ Sign Up
+Official Email / Staff ID
+Password
+Sign In to Admin Portal
+
+Need an administrator account? Register here
+
+CoopSync AI Ecosystem – National Council for Cooperative Training (NCCT)•Ministry of Cooperation, Government of India
+Smart India Hackathon PS: SIH26087
+Secure Institutional Portal

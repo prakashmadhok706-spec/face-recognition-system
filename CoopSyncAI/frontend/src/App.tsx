@@ -164,6 +164,7 @@ export const App: React.FC = () => {
   };
 
   const handleLoginSuccess = (user: UserProfile, targetTab?: string) => {
+    setSessionExpired(false);
     setCurrentUser(user);
     setIsAuthenticated(true);
     try {
@@ -188,13 +189,31 @@ export const App: React.FC = () => {
     } catch {}
   };
 
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const expireSession = useEffectEvent(() => {
+    handleLogout();
+    setSessionExpired(true);
+  });
+  useEffect(() => {
+    const expire = () => expireSession();
+    window.addEventListener('coopsync:session-expired', expire);
+    return () => window.removeEventListener('coopsync:session-expired', expire);
+  }, []);
+
   if (!isAuthenticated) {
     return (
+      <>
+      {sessionExpired && (
+        <div role="alert" style={{ background: '#18233a', color: '#fff', padding: 14, textAlign: 'center' }}>
+          Your session ended. Sign in again to continue.
+        </div>
+      )}
       <LandingPage
         allUsers={allUsers}
         isOnline={isOnline}
         onLoginSuccess={handleLoginSuccess}
       />
+      </>
     );
   }
 
